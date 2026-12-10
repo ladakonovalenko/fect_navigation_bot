@@ -6,6 +6,7 @@ from PIL import Image
 
 from bot.formatting import UNVERIFIED, format_department, format_room
 from bot.plans import PlanService
+from bot.responses import plan_note
 
 
 def test_room_text_basic(dataset):
@@ -67,12 +68,35 @@ def test_department_text(dataset):
 
 # ── Плани ──
 
-def test_plain_plan_without_coords(dataset, tmp_path: Path):
+def test_zone_plan_when_no_point(dataset, tmp_path: Path):
     ps = PlanService(dataset, tmp_path)
     plan = ps.plan_for(dataset.rooms["b-214"])
-    assert plan is not None and not plan.marked
-    assert plan.path.name == "drahomanova_2.jpg"
-    assert "Мітку на плані ще не поставлено" in format_room(dataset.rooms["b-214"], dataset, plan_unmarked=True)
+    assert plan.mark == "zone" and plan.zone_name == "верхній блок" and plan.floor == 2
+    x1, y1, x2, y2 = dataset.zone_box(dataset.rooms["b-214"])
+    with Image.open(plan.path) as im:
+        r, g, b = im.getpixel((x1 + 2, (y1 + y2) // 2))  # на рамці — червоний
+        assert r > 180 and g < 120
+    assert plan_note(plan) == "🗺 На плані підсвічено зону: верхній блок."
+    assert "підсвічено зону" in format_room(dataset.rooms["b-214"], dataset, plan_note=plan_note(plan))
+
+
+def test_plain_plan_without_zone_or_point(dataset, tmp_path: Path):
+    room = dataset.rooms["b-214"]
+    old_zone = room.zone
+    room.zone = None
+    try:
+        plan = PlanService(dataset, tmp_path).plan_for(room)
+        assert plan.mark is None and plan.path.name == "drahomanova_2.jpg"
+        assert plan_note(plan) == "🗺 Показано план 2 поверху."
+    finally:
+        room.zone = old_zone
+
+
+def test_floor1_has_entrance_marker(dataset, tmp_path: Path):
+    plan = PlanService(dataset, tmp_path).plan_for(dataset.rooms["b-102"])
+    with Image.open(plan.path) as im:
+        r, g, b = im.getpixel((372, 945))
+        assert g > r and g > b  # зелена точка входу
 
 
 def test_no_plan_for_rooms_not_on_plan(dataset, tmp_path: Path):
@@ -88,7 +112,8 @@ def test_marked_plan_is_rendered_and_cached(dataset, tmp_path: Path):
     try:
         ps = PlanService(dataset, tmp_path)
         plan = ps.plan_for(room)
-        assert plan.marked and plan.path.exists() and plan.path.parent == tmp_path
+        assert plan.mark == "point" and plan.path.exists() and plan.path.parent == tmp_path
+        assert plan_note(plan) is None
         with Image.open(plan.path) as im:
             assert im.getpixel((575, 270))[0] > 150  # червона точка в центрі мітки
         mtime = plan.path.stat().st_mtime_ns
@@ -105,6 +130,11 @@ def test_lab5_plan_points_to_203(dataset, tmp_path: Path):
     target.plan_x, target.plan_y = 235, 860
     try:
         plan = PlanService(dataset, tmp_path).plan_for(dataset.rooms["b-lab5"])
-        assert plan.floor == 2 and plan.marked
+        assert plan.floor == 2 and plan.mark == "point"
     finally:
         target.plan_x = target.plan_y = None
+
+
+def test_lab5_zone_is_203_zone(dataset, tmp_path: Path):
+    plan = PlanService(dataset, tmp_path).plan_for(dataset.rooms["b-lab5"])
+    assert plan.floor == 2 and plan.mark == "zone" and plan.zone_name == "нижнє ліве крило"

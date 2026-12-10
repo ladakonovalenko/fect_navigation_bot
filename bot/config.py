@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
-from pydantic import BaseModel, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+TOKEN_RE = re.compile(r"\d{5,}:[A-Za-z0-9_-]{30,}")
 
 
 class ConfigError(Exception):
@@ -24,18 +26,28 @@ class Settings(BaseModel):
     webhook_url: str | None = None
     webhook_secret: str | None = None
     port: int = 8080
+    not_found_digest_minutes: int = Field(default=10, ge=1, le=1440)
 
     rooms_path: Path = PROJECT_ROOT / "data" / "rooms.yaml"
     coords_path: Path = PROJECT_ROOT / "data" / "plan_coords.yaml"
+    zones_path: Path = PROJECT_ROOT / "data" / "plan_zones.yaml"
     cache_dir: Path = PROJECT_ROOT / "cache" / "plans"
     log_dir: Path = PROJECT_ROOT / "logs"
 
     @field_validator("bot_token")
     @classmethod
     def _token(cls, v: str) -> str:
-        v = v.strip()
-        if not v or "replace-me" in v or ":" not in v:
+        v = v.strip().strip("\"'").strip()
+        if not v or "replace-me" in v:
             raise ValueError("BOT_TOKEN не задано — встав токен від @BotFather у файл .env")
+        if v.lower().startswith("bot"):
+            raise ValueError("BOT_TOKEN має починатися з цифр — прибери «bot» на початку")
+        if not TOKEN_RE.fullmatch(v):
+            raise ValueError(
+                "BOT_TOKEN має неправильний формат. Очікується щось на кшталт "
+                "1234567890:AAH...  (цифри, двокрапка, ~35 символів без пробілів). "
+                "Скопіюй токен з @BotFather ще раз (/mybots → бот → API Token)"
+            )
         return v
 
     @field_validator("run_mode", mode="before")
@@ -68,6 +80,7 @@ def load_settings() -> Settings:
         "webhook_url": os.getenv("WEBHOOK_URL") or None,
         "webhook_secret": os.getenv("WEBHOOK_SECRET") or None,
         "port": os.getenv("PORT") or 8080,
+        "not_found_digest_minutes": os.getenv("NOT_FOUND_DIGEST_MINUTES") or 10,
     }
     try:
         return Settings.model_validate(env)

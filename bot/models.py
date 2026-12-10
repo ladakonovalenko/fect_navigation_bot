@@ -82,6 +82,7 @@ class Room(_Strict):
     plan_x: int | None = Field(default=None, ge=0)
     plan_y: int | None = Field(default=None, ge=0)
     department: str = DEPT_INHERIT
+    zone: str | None = None  # id зони на плані (data/plan_zones.yaml)
     route: str | None = None
     note: str | None = None
 
@@ -104,9 +105,38 @@ class Room(_Strict):
             raise ValueError("plan_x і plan_y задаються лише разом")
         if self.plan_x is not None and not self.on_plan:
             raise ValueError("координати задані, але on_plan: false")
+        if self.zone is not None and not self.on_plan:
+            raise ValueError("zone задана, але on_plan: false")
         if not self.floor_confirmed and self.floor is None:
             raise ValueError("floor_confirmed: false має сенс лише з вказаним floor")
         return self
+
+
+Box = tuple[int, int, int, int]
+
+
+class BuildingZones(_Strict):
+    names: dict[str, str]  # id зони → назва для людей
+    routes: dict[str, str] = Field(default_factory=dict)  # id зони → маршрут від головного входу ({start})
+    routes_verified: bool = False
+    floors: dict[int, dict[str, Box]]  # поверх → id зони → [x1, y1, x2, y2]
+
+    @model_validator(mode="after")
+    def _check(self) -> "BuildingZones":
+        for zone_id in self.routes:
+            if zone_id not in self.names:
+                raise ValueError(f"routes: зона {zone_id!r} не описана в names")
+        for floor, boxes in self.floors.items():
+            for zone_id, (x1, y1, x2, y2) in boxes.items():
+                if zone_id not in self.names:
+                    raise ValueError(f"поверх {floor}: зона {zone_id!r} не описана в names")
+                if not (0 <= x1 < x2 and 0 <= y1 < y2):
+                    raise ValueError(f"поверх {floor}, зона {zone_id}: має бути 0 ≤ x1 < x2 і 0 ≤ y1 < y2")
+        return self
+
+
+class ZonesFile(_Strict):
+    buildings: dict[str, BuildingZones] = Field(default_factory=dict)
 
 
 class RawData(_Strict):

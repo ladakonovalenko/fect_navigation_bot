@@ -14,10 +14,11 @@
 #   location        — опис розташування на поверсі
 #   temporary_location — {room: <id>, note: <текст>} — тимчасове місце (бот показує його)
 #   on_plan         — приміщення є на плані поверху (без цього план не надсилається)
+#   zone            — зона на плані (рамки в data/plan_zones.yaml); бот підсвічує її, якщо немає точки
 #   plan_x, plan_y  — НЕ заповнювати тут: координати живуть у data/plan_coords.yaml
 #   department      — inherit (з поверху, за замовчуванням) | none (кафедри немає)
 #                     | unknown (невідома, не показувати) | <id кафедри> (override)
-#   route           — маршрут від головного входу (поки порожньо)
+#   route           — власний маршрут від головного входу (інакше бот бере маршрут зони з plan_zones.yaml)
 #   note            — довільна примітка, показується користувачу
 
 buildings:
@@ -108,6 +109,7 @@ rooms:
     floor: 1
     location: "нижнє ліве крило, крайня ліва кімната"
     on_plan: true
+    zone: lower-left
     department: unknown
     verified: false
 
@@ -118,6 +120,7 @@ rooms:
     floor: 1
     location: "нижнє ліве крило"
     on_plan: true
+    zone: lower-left
 
   - id: b-103
     building: drahomanova
@@ -126,6 +129,7 @@ rooms:
     floor: 1
     location: "нижнє ліве крило"
     on_plan: true
+    zone: lower-left
 
   - id: b-zk-rks
     building: drahomanova
@@ -135,6 +139,7 @@ rooms:
     floor: 1
     location: "нижнє ліве крило, біля нижніх сходів"
     on_plan: true
+    zone: lower-left
 
   - id: b-lab14
     building: drahomanova
@@ -153,6 +158,7 @@ rooms:
     floor: 1
     location: "нижній правий ряд, крайня права"
     on_plan: true
+    zone: lower-right
 
   - id: b-lab5
     building: drahomanova
@@ -161,6 +167,7 @@ rooms:
     floor: 1
     location: "нижній правий ряд, між гардеробом і 106"
     on_plan: true
+    zone: lower-right
     department: sp
     temporary_location:
       room: b-203
@@ -174,6 +181,7 @@ rooms:
     floor: 1
     location: "нижній правий ряд"
     on_plan: true
+    zone: lower-right
 
   - id: b-108
     building: drahomanova
@@ -182,6 +190,7 @@ rooms:
     floor: 1
     location: "центр, під лабораторією мікросистем"
     on_plan: true
+    zone: center
 
   - id: b-buffet
     building: drahomanova
@@ -191,6 +200,7 @@ rooms:
     floor: 1
     location: "центр, ліворуч від 108"
     on_plan: true
+    zone: center
 
   - id: b-lab-microsystems
     building: drahomanova
@@ -200,6 +210,7 @@ rooms:
     floor: 1
     location: "центр, під 3 АУД"
     on_plan: true
+    zone: center
     department: rks  # за правилом поверху; змінити тут, якщо з'ясується інакше
 
   - id: b-aud3
@@ -211,6 +222,7 @@ rooms:
     floor: 1
     location: "центр"
     on_plan: true
+    zone: center
     department: none
     note: "Загальна аудиторія факультету."
 
@@ -221,6 +233,7 @@ rooms:
     floor: 1
     location: "верхній блок, над 3 АУД"
     on_plan: true
+    zone: upper
 
   - id: b-114
     building: drahomanova
@@ -229,6 +242,7 @@ rooms:
     floor: 1
     location: "верхній блок, над 3 АУД"
     on_plan: true
+    zone: upper
 
   - id: b-lab-semiconductor
     building: drahomanova
@@ -238,6 +252,7 @@ rooms:
     floor: 1
     location: "праве крило, над правими сходами"
     on_plan: true
+    zone: right-wing
     department: rks  # за правилом поверху; змінити тут, якщо з'ясується інакше
 
   - id: b-115
@@ -264,6 +279,7 @@ rooms:
     floor: 2
     location: "підпис у коридорі нижнього лівого крила"
     on_plan: true
+    zone: lower-left
     verified: false
     note: "Незрозуміло, чи це окрема кімната."
 
@@ -274,6 +290,7 @@ rooms:
     floor: 2
     location: "нижнє ліве крило, крайня ліва"
     on_plan: true
+    zone: lower-left
 
   - id: b-self-government
     building: drahomanova
@@ -283,6 +300,7 @@ rooms:
     floor: 2
     location: "нижнє ліве крило, між 201 і 203"
     on_plan: true
+    zone: lower-left
 
   - id: b-203
     building: drahomanova
@@ -291,6 +309,7 @@ rooms:
     floor: 2
     location: "нижнє ліве крило"
     on_plan: true
+    zone: lower-left
 
   - id: b-204
     building: drahomanova
@@ -299,6 +318,7 @@ rooms:
     floor: 2
     location: "нижнє ліве крило, біля нижніх сходів"
     on_plan: true
+    zone: lower-left
 
   - id: b-wc-2
     building: drahomanova
@@ -308,6 +328,7 @@ rooms:
     floor: 2
     location: "ліворуч від центрального коридору"
     on_plan: true
+    zone: corridor-left
 
   - id: b-deanery
     building: drahomanova
@@ -317,6 +338,7 @@ rooms:
     floor: 2
     location: "верхній лівий блок"
     on_plan: true
+    zone: upper-left
 
   - id: b-aud1
     building: drahomanova
@@ -327,6 +349,7 @@ rooms:
     floor: 2
     location: "центр"
     on_plan: true
+    zone: center
     department: none
     note: "Загальна аудиторія факультету (лекційна)."
 
@@ -337,6 +360,7 @@ rooms:
     floor: 2
     location: "верхній блок, над 1 АУД"
     on_plan: true
+    zone: upper
 
   - id: b-212
     building: drahomanova
@@ -345,6 +369,7 @@ rooms:
     floor: 2
     location: "праве крило, над правими сходами"
     on_plan: true
+    zone: right-wing
 
   - id: b-211
     building: drahomanova
@@ -353,6 +378,7 @@ rooms:
     floor: 2
     location: "праве крило, над правими сходами"
     on_plan: true
+    zone: right-wing
 
   - id: b-lab9
     building: drahomanova
@@ -362,6 +388,7 @@ rooms:
     floor: 2
     location: "нижній правий ряд, ліворуч від 2 АУД"
     on_plan: true
+    zone: lower-right
     department: sp
 
   - id: b-aud2
@@ -373,6 +400,7 @@ rooms:
     floor: 2
     location: "нижній правий ряд"
     on_plan: true
+    zone: lower-right
     department: none
     note: "Загальна аудиторія факультету (лекційна)."
 
@@ -385,6 +413,7 @@ rooms:
     floor: 3
     location: "нижнє ліве крило, крайня ліва"
     on_plan: true
+    zone: lower-left
     department: sp
 
   - id: b-302
@@ -394,6 +423,7 @@ rooms:
     floor: 3
     location: "нижнє ліве крило, біля нижніх сходів"
     on_plan: true
+    zone: lower-left
 
   - id: b-303
     building: drahomanova
@@ -402,6 +432,7 @@ rooms:
     floor: 3
     location: "нижнє ліве крило, біля нижніх сходів"
     on_plan: true
+    zone: lower-left
 
   - id: b-304
     building: drahomanova
@@ -410,6 +441,7 @@ rooms:
     floor: 3
     location: "нижнє ліве крило, біля нижніх сходів"
     on_plan: true
+    zone: lower-left
 
   - id: b-wc-3
     building: drahomanova
@@ -419,6 +451,7 @@ rooms:
     floor: 3
     location: "ліворуч від центрального коридору"
     on_plan: true
+    zone: corridor-left
 
   - id: b-312
     building: drahomanova
@@ -427,6 +460,7 @@ rooms:
     floor: 3
     location: "верхній лівий блок"
     on_plan: true
+    zone: upper-left
 
   - id: b-311
     building: drahomanova
@@ -435,6 +469,7 @@ rooms:
     floor: 3
     location: "верхній лівий блок"
     on_plan: true
+    zone: upper-left
 
   - id: b-zk-sp
     building: drahomanova
@@ -444,6 +479,7 @@ rooms:
     floor: 3
     location: "верхній лівий блок, під 311"
     on_plan: true
+    zone: upper-left
 
   - id: b-storage
     building: drahomanova
@@ -453,6 +489,7 @@ rooms:
     floor: 3
     location: "центр (ряд під великим непідписаним блоком)"
     on_plan: true
+    zone: center
 
   - id: b-314
     building: drahomanova
@@ -461,6 +498,7 @@ rooms:
     floor: 3
     location: "центр (ряд під великим непідписаним блоком)"
     on_plan: true
+    zone: center
 
   - id: b-315
     building: drahomanova
@@ -469,6 +507,7 @@ rooms:
     floor: 3
     location: "центр (ряд під великим непідписаним блоком)"
     on_plan: true
+    zone: center
 
   - id: b-317
     building: drahomanova
@@ -477,6 +516,7 @@ rooms:
     floor: 3
     location: "праве крило, над правими сходами"
     on_plan: true
+    zone: right-wing
 
   - id: b-316
     building: drahomanova
@@ -485,6 +525,7 @@ rooms:
     floor: 3
     location: "праве крило, над правими сходами"
     on_plan: true
+    zone: right-wing
 
   - id: b-lab11
     building: drahomanova
@@ -494,6 +535,7 @@ rooms:
     floor: 3
     location: "нижній правий ряд, крайня ліва"
     on_plan: true
+    zone: lower-right
     department: sp
 
   - id: b-306
@@ -503,6 +545,7 @@ rooms:
     floor: 3
     location: "нижній правий ряд"
     on_plan: true
+    zone: lower-right
 
   - id: b-307
     building: drahomanova
@@ -511,6 +554,7 @@ rooms:
     floor: 3
     location: "нижній правий ряд"
     on_plan: true
+    zone: lower-right
 
   - id: b-308
     building: drahomanova
@@ -519,6 +563,7 @@ rooms:
     floor: 3
     location: "нижній правий ряд"
     on_plan: true
+    zone: lower-right
 
   - id: b-309
     building: drahomanova
@@ -527,6 +572,7 @@ rooms:
     floor: 3
     location: "нижній правий ряд"
     on_plan: true
+    zone: lower-right
 
   - id: b-313
     building: drahomanova
@@ -544,6 +590,7 @@ rooms:
     floor: 4
     location: "нижнє ліве крило, крайні ліві"
     on_plan: true
+    zone: lower-left
 
   - id: b-401
     building: drahomanova
@@ -552,6 +599,7 @@ rooms:
     floor: 4
     location: "нижнє ліве крило, крайні ліві"
     on_plan: true
+    zone: lower-left
 
   - id: b-aud5
     building: drahomanova
@@ -562,6 +610,7 @@ rooms:
     floor: 4
     location: "нижнє ліве крило"
     on_plan: true
+    zone: lower-left
     department: none
     note: "Загальна аудиторія факультету."
 
@@ -572,6 +621,7 @@ rooms:
     floor: 4
     location: "нижнє ліве крило"
     on_plan: true
+    zone: lower-left
 
   - id: b-zk-fbe
     building: drahomanova
@@ -581,6 +631,7 @@ rooms:
     floor: 4
     location: "нижнє ліве крило, біля нижніх сходів"
     on_plan: true
+    zone: lower-left
 
   - id: b-wc-4
     building: drahomanova
@@ -590,6 +641,7 @@ rooms:
     floor: 4
     location: "ліворуч від центрального коридору"
     on_plan: true
+    zone: corridor-left
 
   - id: b-412
     building: drahomanova
@@ -598,6 +650,7 @@ rooms:
     floor: 4
     location: "верхній лівий блок (велика кімната)"
     on_plan: true
+    zone: upper-left
 
   - id: b-411
     building: drahomanova
@@ -606,6 +659,7 @@ rooms:
     floor: 4
     location: "верхній лівий блок"
     on_plan: true
+    zone: upper-left
 
   - id: b-413
     building: drahomanova
@@ -614,6 +668,7 @@ rooms:
     floor: 4
     location: "центр"
     on_plan: true
+    zone: center
 
   - id: b-414
     building: drahomanova
@@ -622,6 +677,7 @@ rooms:
     floor: 4
     location: "центр"
     on_plan: true
+    zone: center
 
   - id: b-415
     building: drahomanova
@@ -630,6 +686,7 @@ rooms:
     floor: 4
     location: "центр"
     on_plan: true
+    zone: center
 
   - id: b-417
     building: drahomanova
@@ -638,6 +695,7 @@ rooms:
     floor: 4
     location: "праве крило, над правими сходами"
     on_plan: true
+    zone: right-wing
 
   - id: b-416
     building: drahomanova
@@ -646,6 +704,7 @@ rooms:
     floor: 4
     location: "праве крило, над правими сходами"
     on_plan: true
+    zone: right-wing
 
   - id: b-405
     building: drahomanova
@@ -654,6 +713,7 @@ rooms:
     floor: 4
     location: "нижній правий ряд"
     on_plan: true
+    zone: lower-right
 
   - id: b-405a
     building: drahomanova
@@ -662,6 +722,7 @@ rooms:
     floor: 4
     location: "нижній правий ряд"
     on_plan: true
+    zone: lower-right
 
   - id: b-407
     building: drahomanova
@@ -670,6 +731,7 @@ rooms:
     floor: 4
     location: "нижній правий ряд"
     on_plan: true
+    zone: lower-right
 
   - id: b-aud4
     building: drahomanova
@@ -680,6 +742,7 @@ rooms:
     floor: 4
     location: "нижній правий ряд, між 407 і 409"
     on_plan: true
+    zone: lower-right
     department: none
     note: "Загальна аудиторія факультету."
 
@@ -690,6 +753,7 @@ rooms:
     floor: 4
     location: "нижній правий ряд, крайні праві"
     on_plan: true
+    zone: lower-right
 
   - id: b-410
     building: drahomanova
@@ -698,6 +762,7 @@ rooms:
     floor: 4
     location: "нижній правий ряд, крайні праві"
     on_plan: true
+    zone: lower-right
 
   - id: b-406
     building: drahomanova

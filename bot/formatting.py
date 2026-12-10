@@ -104,7 +104,7 @@ def _floor_line(room: Room) -> str | None:
     return f"🪜 Поверх: {room.floor}"
 
 
-def format_room(room: Room, ds: Dataset, *, plan_unmarked: bool = False) -> str:
+def format_room(room: Room, ds: Dataset, *, plan_note: str | None = None) -> str:
     building = ds.buildings[room.building]
     title = room_title(room)
     if room.kind == "computer_lab" and room.number:
@@ -143,10 +143,12 @@ def format_room(room: Room, ds: Dataset, *, plan_unmarked: bool = False) -> str:
         lines.append(f"🚧 Зараз тут тимчасово: {escape(room_title(guest))}.")
     if room.note:
         lines.append(f"ℹ️ {escape(room.note)}")
-    if room.route:
-        lines.append(f"🧭 Як дійти від головного входу: {escape(room.route)}")
-    if plan_unmarked:
-        lines.append("🗺 Мітку на плані ще не поставлено — показано план поверху.")
+    if route := ds.route_for(room):
+        text, verified = route
+        suffix = "" if verified else " <i>(маршрут складено за планом, ще не перевірений на місці)</i>"
+        lines.append(f"🧭 <b>Як дійти:</b> {escape(text)}{suffix}")
+    if plan_note:
+        lines.append(escape(plan_note))
     if not room.verified:
         lines.append(UNVERIFIED)
     return "\n".join(lines)

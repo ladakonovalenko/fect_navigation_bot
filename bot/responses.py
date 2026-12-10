@@ -20,12 +20,21 @@ from bot.formatting import (
 )
 from bot.models import Department, Room
 from bot.not_found_log import log_not_found
-from bot.plans import PlanService
+from bot.plans import PlanImage, PlanService
 from bot.search import SearchResult
 
 log = logging.getLogger(__name__)
 
 CAPTION_LIMIT = 1024
+
+
+def plan_note(plan: PlanImage | None) -> str | None:
+    """Підпис під відповіддю: що саме позначено на картинці плану."""
+    if plan is None or plan.mark == "point":
+        return None
+    if plan.mark == "zone":
+        return f"🗺 На плані підсвічено зону: {plan.zone_name}." if plan.zone_name else "🗺 Зону підсвічено на плані."
+    return f"🗺 Показано план {plan.floor} поверху."
 
 
 async def send_room(bot: Bot, chat_id: int, room: Room, dataset: Dataset, plans: PlanService) -> None:
@@ -35,7 +44,7 @@ async def send_room(bot: Bot, chat_id: int, room: Room, dataset: Dataset, plans:
         log.exception("Не вдалося підготувати план для %s", room.id)
         plan = None
 
-    text = format_room(room, dataset, plan_unmarked=plan is not None and not plan.marked)
+    text = format_room(room, dataset, plan_note=plan_note(plan))
     markup = keyboards.room_actions(room)
 
     if plan is None:

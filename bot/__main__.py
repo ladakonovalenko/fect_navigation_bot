@@ -13,13 +13,14 @@ import sys
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramNetworkError, TelegramNotFound, TelegramUnauthorizedError
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import BotCommand
 
 from bot.config import ConfigError, Settings, load_settings
 from bot.data_loader import DataError, load_dataset
 from bot.handlers import build_router
-from bot.not_found_log import setup_not_found_logger
+from bot.not_found_log import DIGEST, setup_not_found_logger
 from bot.plans import PlanService
 from bot.search import SearchEngine
 
@@ -35,7 +36,7 @@ COMMANDS = [
 
 def build_dispatcher(settings: Settings) -> Dispatcher:
     """Завантажує дані і збирає диспетчер. Кидає DataError при помилці в даних."""
-    dataset = load_dataset(settings.rooms_path, settings.coords_path)
+    dataset = load_dataset(settings.rooms_path, settings.coords_path, zones_path=settings.zones_path)
     dp = Dispatcher(
         storage=MemoryStorage(),
         dataset=dataset,
@@ -50,8 +51,14 @@ def build_dispatcher(settings: Settings) -> Dispatcher:
         me = await bot.me()
         log.info("Бот @%s запущено (%s), приміщень у даних: %d",
                  me.username, settings.run_mode, len(dataset.rooms))
+        DIGEST.start(bot, settings.admin_chat_id, settings.not_found_digest_minutes * 60)
+
+    async def on_shutdown(bot: Bot) -> None:
+        # Render присипляє/перезапускає сервер — надсилаємо накопичене, поки є змога.
+        await DIGEST.stop(bot, settings.admin_chat_id)
 
     dp.startup.register(on_startup)
+    dp.shutdown.register(on_shutdown)
     return dp
 
 
@@ -62,10 +69,25 @@ def create_bot(settings: Settings) -> Bot:
     )
 
 
+TOKEN_HINT = (
+    "Telegram не прийняв BOT_TOKEN. Перевір у .env:\n"
+    "  • токен скопійований повністю, без пробілів, лапок і зайвих символів;\n"
+    "  • токен не перевипущено в @BotFather (/mybots → бот → API Token → Revoke)."
+)
+
+
 async def run_polling(settings: Settings, dp: Dispatcher) -> None:
-    bot = create_bot(settings)
-    await bot.delete_webhook(drop_pending_updates=False)
-    await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+    async with create_bot(settings) as bot:  # сесія закриється навіть при помилці
+        try:
+            await bot.get_me()
+        except (TelegramUnauthorizedError, TelegramNotFound) as exc:
+            raise ConfigError(TOKEN_HINT) from exc
+        except TelegramNetworkError as exc:
+            raise ConfigError(
+                "Немає зв'язку з api.telegram.org. Перевір інтернет, VPN/проксі або фаєрвол і спробуй ще раз."
+            ) from exc
+        await bot.delete_webhook(drop_pending_updates=False)
+        await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
 
 
 def build_webhook_app(settings: Settings, dp: Dispatcher, bot: Bot):
@@ -121,6 +143,9 @@ def main() -> int:
             asyncio.run(run_polling(settings, dp))
         except KeyboardInterrupt:
             pass
+        except ConfigError as exc:
+            print(f"\n❌ {exc}\n", file=sys.stderr)
+            return 1
     return 0
 
 

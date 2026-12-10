@@ -25,8 +25,10 @@ from bot.models import (
     Building,
     Department,
     Floor,
+    BuildingZones,
     RawData,
     Room,
+    ZonesFile,
 )
 
 log = logging.getLogger(__name__)
@@ -34,6 +36,7 @@ log = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_ROOMS = PROJECT_ROOT / "data" / "rooms.yaml"
 DEFAULT_COORDS = PROJECT_ROOT / "data" / "plan_coords.yaml"
+DEFAULT_ZONES = PROJECT_ROOT / "data" / "plan_zones.yaml"
 ENTRANCE_SUFFIX = "_entrance"
 
 
@@ -50,6 +53,39 @@ class Dataset:
     project_root: Path = PROJECT_ROOT
     # id приміщення → приміщення, які тимчасово в ньому розміщені
     hosted: dict[str, list[Room]] = field(default_factory=dict)
+    # id корпусу → зони на планах
+    zones: dict[str, BuildingZones] = field(default_factory=dict)
+
+    def zone_box(self, room: Room) -> tuple[int, int, int, int] | None:
+        if room.zone is None or room.floor is None:
+            return None
+        bz = self.zones.get(room.building)
+        if bz is None:
+            return None
+        return bz.floors.get(room.floor, {}).get(room.zone)
+
+    def route_for(self, room: Room) -> tuple[str, bool] | None:
+        """(маршрут від головного входу, чи перевірений) з урахуванням тимчасового місця."""
+        target = self.rooms[room.temporary_location.room] if room.temporary_location else room
+        if target.route:
+            return " ".join(target.route.split()), True
+        bz = self.zones.get(target.building)
+        if bz is None or target.zone is None or target.floor is None:
+            return None
+        template = bz.routes.get(target.zone)
+        if not template:
+            return None
+        if target.floor == 1:
+            start = "Зайди в головний вхід — ти біля нижніх центральних сходів, на 1 поверсі"
+        else:
+            start = f"Від головного входу піднімись нижніми центральними сходами на {target.floor} поверх"
+        return " ".join(template.replace("{start}", start).split()), bz.routes_verified
+
+    def zone_name(self, room: Room) -> str | None:
+        bz = self.zones.get(room.building)
+        if room.zone is None or bz is None:
+            return None
+        return bz.names.get(room.zone)
 
     def department_for(self, room: Room) -> Department | None:
         """Кафедра приміщення з урахуванням override і правила поверху."""
@@ -178,7 +214,21 @@ def _merge_coords(data: RawData, coords_raw: Any, source: str) -> None:
         raise DataError(f"Помилка в {source}:\n" + "\n".join(problems))
 
 
-def _cross_validate(data: RawData, project_root: Path) -> Dataset:
+def _parse_zones(raw: Any, source: str) -> ZonesFile:
+    if raw is None:
+        return ZonesFile()
+    try:
+        return ZonesFile.model_validate(raw)
+    except ValidationError as exc:
+        lines = [f"Помилка в даних ({source}):"]
+        for err in exc.errors():
+            where = " → ".join(str(x) for x in err["loc"])
+            lines.append(f"  • {where}: {err['msg'].removeprefix('Value error, ')}")
+        raise DataError("\n".join(lines)) from exc
+
+
+def _cross_validate(data: RawData, project_root: Path, zones: ZonesFile | None = None) -> Dataset:
+    zones = zones or ZonesFile()
     problems: list[str] = []
 
     def unique(items: list[Any], key: Any, what: str) -> dict[Any, Any]:
@@ -249,6 +299,30 @@ def _cross_validate(data: RawData, project_root: Path) -> Dataset:
                 if r.plan_x >= w or r.plan_y >= h:  # type: ignore[operator]
                     problems.append(f"{prefix}: координати ({r.plan_x}, {r.plan_y}) за межами плану {w}×{h}")
 
+    for bid, bz in zones.buildings.items():
+        if bid not in buildings:
+            problems.append(f"  • plan_zones.yaml: невідомий корпус {bid!r}")
+            continue
+        for floor_no, boxes in bz.floors.items():
+            plan = project_root / buildings[bid].plans.get(floor_no, "")
+            if not plan.is_file():
+                problems.append(f"  • plan_zones.yaml ({bid}, поверх {floor_no}): плану для цього поверху немає")
+                continue
+            with Image.open(plan) as im:
+                w, h = im.size
+            for zone_id, (x1, y1, x2, y2) in boxes.items():
+                if x2 > w or y2 > h:
+                    problems.append(f"  • plan_zones.yaml ({bid}, поверх {floor_no}, {zone_id}): "
+                                    f"рамка за межами плану {w}×{h}")
+
+    for r in rooms.values():
+        if r.zone is None or r.building not in buildings:
+            continue
+        bz = zones.buildings.get(r.building)
+        if bz is None or r.zone not in bz.floors.get(r.floor or -1, {}):
+            problems.append(f"  • rooms (id: {r.id}): зони {r.zone!r} немає на плані {r.building}, поверх {r.floor} "
+                            "(див. data/plan_zones.yaml)")
+
     for b in buildings.values():
         if b.entrance_x is not None:
             plan = project_root / b.plans.get(1, "")
@@ -270,6 +344,7 @@ def _cross_validate(data: RawData, project_root: Path) -> Dataset:
         rooms=rooms,
         project_root=project_root,
         hosted=dict(hosted),
+        zones=dict(zones.buildings),
     )
 
 
@@ -277,12 +352,16 @@ def load_dataset(
     rooms_path: Path = DEFAULT_ROOMS,
     coords_path: Path | None = DEFAULT_COORDS,
     project_root: Path = PROJECT_ROOT,
+    zones_path: Path | None = DEFAULT_ZONES,
 ) -> Dataset:
     """Завантажує й валідує дані. Кидає DataError з людським описом помилки."""
     data = _parse_raw(_read_yaml(rooms_path), rooms_path.name)
     if coords_path is not None and coords_path.exists():
         _merge_coords(data, _read_yaml(coords_path), coords_path.name)
-    return _cross_validate(data, project_root)
+    zones = None
+    if zones_path is not None and zones_path.exists():
+        zones = _parse_zones(_read_yaml(zones_path), zones_path.name)
+    return _cross_validate(data, project_root, zones)
 
 
 def main() -> int:
@@ -302,7 +381,8 @@ def main() -> int:
     print(f"Корпуси: {len(ds.buildings)}, поверхи: {len(ds.floors)}, кафедри: {len(ds.departments)}")
     print(f"Приміщення: {len(ds.rooms)} — " + ", ".join(f"{k}: {v}" for k, v in sorted(kinds.items())))
     print(f"Номери в обох корпусах: {', '.join(sorted(ds.duplicate_numbers(), key=lambda n: (len(n), n)))}")
-    print(f"Координати на плані: {len(with_coords)} з {len(on_plan)}")
+    with_zone = [r.id for r in ds.rooms.values() if ds.zone_box(r) is not None]
+    print(f"Координати на плані: {len(with_coords)} з {len(on_plan)}; зони: {len(with_zone)} з {len(on_plan)}")
     print(f"verified: false — {len(unverified)}: {', '.join(unverified)}")
     return 0
 

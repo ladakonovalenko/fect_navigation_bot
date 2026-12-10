@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 USER = User(id=1001, is_bot=False, first_name="Студентка")
 CHAT = Chat(id=1001, type="private")
 ADMIN = 777
+TEST_TOKEN = "4200042:" + "T" * 35
 
 
 class FakeSession(BaseSession):
@@ -66,9 +67,9 @@ def dispatcher(tmp_path_factory):
     # aiogram не дозволяє підключити ті самі роутери до двох диспетчерів — один на сесію тестів.
     tmp = tmp_path_factory.mktemp("bot")
     settings = Settings(
-        bot_token="42:TEST-TOKEN", admin_chat_id=ADMIN,
+        bot_token=TEST_TOKEN, admin_chat_id=ADMIN,
         rooms_path=ROOT / "data" / "rooms.yaml", coords_path=ROOT / "data" / "plan_coords.yaml",
-        cache_dir=tmp / "cache", log_dir=tmp / "logs",
+        zones_path=ROOT / "data" / "plan_zones.yaml", cache_dir=tmp / "cache", log_dir=tmp / "logs",
     )
     return build_dispatcher(settings)
 
@@ -78,7 +79,7 @@ def env(dispatcher):
     dispatcher["plans"]._file_ids.clear()
     dispatcher.fsm.storage.storage.clear()
     session = FakeSession()
-    bot = Bot(token="42:TEST-TOKEN", session=session)
+    bot = Bot(token=TEST_TOKEN, session=session)
     return dispatcher, bot, session
 
 
@@ -127,6 +128,7 @@ def test_room_with_plan_sends_photo(env):
     feed(dp, bot, text_update("214"))
     photo = s.sent(SendPhoto)[-1]
     assert "Спецлабораторія 214" in photo.caption
+    assert "підсвічено зону: верхній блок" in photo.caption
     assert photo.reply_markup.inline_keyboard[0][0].callback_data == ReportCb(id="b-214").pack()
 
 
@@ -229,3 +231,25 @@ def test_inline_not_found_gives_suggestions(env):
     feed(dp, bot, upd)
     titles = [r.title for r in s.sent(AnswerInlineQuery)[-1].results]
     assert titles and titles[0].startswith("Можливо:")
+
+
+def test_not_found_digest_sent_to_admin_on_shutdown(env):
+    from bot.not_found_log import DIGEST
+    dp, bot, s = env
+    DIGEST._reset()
+    feed(dp, bot, text_update("т 999"), text_update("т 999"), text_update("214"))
+    assert DIGEST.pending == 2
+
+    async def shutdown():
+        await dp.emit_shutdown(bot=bot)
+    asyncio.run(shutdown())
+    to_admin = [m for m in s.sent(SendMessage) if m.chat_id == ADMIN]
+    assert to_admin and "т 999" in to_admin[-1].text and "×2" in to_admin[-1].text
+    assert "1001" not in to_admin[-1].text  # без даних користувача
+    assert DIGEST.pending == 0
+
+
+def test_room_reply_has_route(env):
+    dp, bot, s = env
+    feed(dp, bot, text_update("деканат"))
+    assert "Як дійти" in s.sent(SendPhoto)[-1].caption

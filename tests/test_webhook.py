@@ -16,7 +16,7 @@ SECRET = "test_secret-123"
 
 def test_webhook_app(tmp_path):
     settings = Settings(
-        bot_token="42:TEST", run_mode="webhook",
+        bot_token="4200042:" + "T" * 35, run_mode="webhook",
         webhook_url="https://example.com/tg/hook", webhook_secret=SECRET,
         rooms_path=ROOT / "data" / "rooms.yaml", coords_path=ROOT / "data" / "plan_coords.yaml",
         cache_dir=tmp_path / "cache", log_dir=tmp_path / "logs",
@@ -53,5 +53,5 @@ def test_webhook_app(tmp_path):
 
 
 def test_settings_webhook_path():
-    s = Settings(bot_token="1:x", run_mode="webhook", webhook_url="https://a.b/x/y", webhook_secret="abc")
+    s = Settings(bot_token="12345:" + "x" * 35, run_mode="webhook", webhook_url="https://a.b/x/y", webhook_secret="abc")
     assert s.webhook_path == "/x/y"

@@ -49,9 +49,28 @@ def test_plan_files_present(dataset):
         assert dataset.plan_path("drahomanova", floor) is not None
 
 
-def test_coords_template_is_empty():
+def test_coords_file_has_only_entrance():
     raw = yaml.safe_load((ROOT / "data" / "plan_coords.yaml").read_text(encoding="utf-8"))
-    assert raw == {"coords": {}}
+    assert raw == {"coords": {"drahomanova_entrance": {"x": 372, "y": 945}}}
+
+
+def test_entrance_loaded(dataset):
+    b = dataset.buildings["drahomanova"]
+    assert (b.entrance_x, b.entrance_y) == (372, 945)
+
+
+def test_every_room_on_plan_has_zone(dataset):
+    missing = [r.id for r in dataset.rooms.values() if r.on_plan and dataset.zone_box(r) is None]
+    assert missing == []
+
+
+@pytest.mark.parametrize("rid, zone", [
+    ("b-lab10", "lower-left"), ("b-204", "lower-left"), ("b-deanery", "upper-left"),
+    ("b-214", "upper"), ("b-aud1", "center"), ("b-lab9", "lower-right"),
+    ("b-wc-3", "corridor-left"), ("b-417", "right-wing"), ("b-lab-semiconductor", "right-wing"),
+])
+def test_room_zones(dataset, rid, zone):
+    assert dataset.rooms[rid].zone == zone
 
 
 # ── Зламані дані ──
@@ -64,7 +83,43 @@ def sandbox(tmp_path: Path) -> Path:
 
 
 def _load(sandbox: Path):
-    return load_dataset(sandbox / "data" / "rooms.yaml", sandbox / "data" / "plan_coords.yaml", sandbox)
+    d = sandbox / "data"
+    return load_dataset(d / "rooms.yaml", d / "plan_coords.yaml", sandbox, zones_path=d / "plan_zones.yaml")
+
+
+def _edit_zones(sandbox: Path, fn) -> None:
+    path = sandbox / "data" / "plan_zones.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    fn(data)
+    path.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+def test_zone_box_out_of_image(sandbox):
+    _edit_zones(sandbox, lambda d: d["buildings"]["drahomanova"]["floors"][1].update({"center": [0, 0, 5000, 10]}))
+    with pytest.raises(DataError, match="за межами плану"):
+        _load(sandbox)
+
+
+def test_zone_box_inverted(sandbox):
+    _edit_zones(sandbox, lambda d: d["buildings"]["drahomanova"]["floors"][1].update({"center": [300, 0, 100, 10]}))
+    with pytest.raises(DataError, match="x1 < x2"):
+        _load(sandbox)
+
+
+def test_room_zone_missing_on_floor(sandbox):
+    def bad(data):
+        next(r for r in data["rooms"] if r["id"] == "b-102")["zone"] = "upper-left"  # на 1 поверсі такої зони немає
+    _edit_rooms(sandbox, bad)
+    with pytest.raises(DataError, match="b-102.*upper-left"):
+        _load(sandbox)
+
+
+def test_zone_requires_on_plan(sandbox):
+    def bad(data):
+        next(r for r in data["rooms"] if r["id"] == "b-115")["zone"] = "center"
+    _edit_rooms(sandbox, bad)
+    with pytest.raises(DataError, match="b-115.*on_plan"):
+        _load(sandbox)
 
 
 def _edit_rooms(sandbox: Path, fn) -> None:
@@ -151,3 +206,23 @@ def test_coords_out_of_image(sandbox):
     _write_coords(sandbox, {"b-214": {"x": 99999, "y": 10}})
     with pytest.raises(DataError, match="за межами плану"):
         _load(sandbox)
+
+
+# ── Формат токена ──
+import pytest as _pytest  # noqa: E402
+from pydantic import ValidationError as _VE  # noqa: E402
+
+from bot.config import Settings as _Settings  # noqa: E402
+
+GOOD = "1234567890:" + "A" * 35
+
+
+@_pytest.mark.parametrize("token", [GOOD, f" {GOOD} ", f'"{GOOD}"'])
+def test_token_ok(token):
+    assert _Settings(bot_token=token).bot_token == GOOD
+
+
+@_pytest.mark.parametrize("token", ["", "123456789:replace-me", "bot" + GOOD, "1234567890:short", GOOD[:-20] + " " + "A" * 20])
+def test_token_bad(token):
+    with _pytest.raises(_VE):
+        _Settings(bot_token=token)

@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 @pytest.fixture(scope="session")
 def dataset() -> Dataset:
-    return load_dataset(ROOT / "data" / "rooms.yaml", ROOT / "data" / "plan_coords.yaml", ROOT)
+    d = ROOT / "data"
+    return load_dataset(d / "rooms.yaml", d / "plan_coords.yaml", ROOT, zones_path=d / "plan_zones.yaml")
 
 
 @pytest.fixture(scope="session")
