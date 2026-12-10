@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Калібратор планів поверхів</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e3e1dc;
+    --accent: #e53935; --accent-soft: #fdecea; --ok: #2e7d32; --ok-soft: #e8f5e9; --warn: #b26a00; --warn-soft: #fff4e0;
+    --radius: 10px; --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--ink); font-size: 14px; }
+  header { padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel);
+           display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  header .hint { color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; padding: 16px 20px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  label.file { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px;
+               background: var(--ink); color: #fff; cursor: pointer; font-weight: 600; }
+  label.file input { display: none; }
+  select, input[type=text] { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  button { font: inherit; padding: 7px 11px; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  button:hover { border-color: #bdbab3; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  button.danger { color: var(--accent); }
+  .muted { color: var(--muted); }
+  #stage-wrap { overflow: auto; max-height: calc(100vh - 170px); border: 1px dashed var(--line); border-radius: 8px; background: #fbfbfa; }
+  #stage { position: relative; display: inline-block; cursor: crosshair; user-select: none; }
+  #stage img { display: block; }
+  #empty { padding: 60px 20px; text-align: center; color: var(--muted); }
+  .marker { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
+  .marker .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #fff;
+                 box-shadow: 0 0 0 2px var(--accent); }
+  .marker.entrance .dot { background: var(--ok); box-shadow: 0 0 0 2px var(--ok); }
+  .marker .tag { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); white-space: nowrap;
+                 background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
+  .marker.entrance .tag { background: var(--ok); }
+  .marker.flash .dot { animation: flash .8s ease-out 2; }
+  @keyframes flash { 50% { transform: scale(1.8); } }
+  #popup { position: absolute; z-index: 5; background: #fff; border: 1px solid var(--line); border-radius: 10px;
+           box-shadow: 0 8px 24px rgba(0,0,0,.15); padding: 10px; display: none; width: 250px; cursor: default; }
+  #popup .coords { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  #popup input { width: 100%; margin-bottom: 8px; }
+  #popup .row { display: flex; gap: 6px; justify-content: flex-end; }
+  h2 { font-size: 14px; margin: 0 0 8px; }
+  .section + .section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 190px; overflow: auto; }
+  .chip { padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: 12px; }
+  .chip.armed { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .chip.entrance { border-color: var(--ok); color: var(--ok); }
+  .chip.entrance.armed { background: var(--ok); color: #fff; }
+  #armed-info { margin-top: 8px; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  td { padding: 4px 4px; border-bottom: 1px solid var(--line); }
+  td.num { font-variant-numeric: tabular-nums; color: var(--muted); }
+  #points-wrap { max-height: 220px; overflow: auto; }
+  textarea { width: 100%; min-height: 150px; font: 12px/1.45 ui-monospace, Consolas, monospace; padding: 8px;
+             border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+  .msg { margin-top: 8px; padding: 7px 9px; border-radius: 8px; font-size: 13px; display: none; }
+  .msg.ok { background: var(--ok-soft); color: var(--ok); display: block; }
+  .msg.warn { background: var(--warn-soft); color: var(--warn); display: block; }
+  .progress { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 6px 0 10px; }
+  .progress > div { height: 100%; background: var(--ok); width: 0; transition: width .2s; }
+  kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: #fff; }
+  details summary { cursor: pointer; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🗺 Калібратор планів поверхів</h1>
+  <span class="hint">Обери план → клікни на кімнату → введи id. Наприкінці скопіюй YAML у <code>data/plan_coords.yaml</code>.</span>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="toolbar">
+      <label class="file">📂 Обрати план<input id="file" type="file" accept="image/*"></label>
+      <label>Поверх
+        <select id="floor">
+          <option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option>
+        </select>
+      </label>
+      <label>Масштаб <input id="zoom" type="range" min="40" max="250" value="100" step="10"> <span id="zoom-val">100%</span></label>
+      <span id="file-name" class="muted"></span>
+    </div>
+    <div id="stage-wrap">
+      <div id="empty">Обери картинку плану (наприклад, <code>assets/plans/drahomanova_2.jpg</code>).<br>
+        Поверх визначиться з назви файлу автоматично.</div>
+      <div id="stage" hidden>
+        <img id="plan" alt="План поверху">
+        <div id="popup">
+          <div class="coords" id="popup-coords"></div>
+          <input id="popup-id" type="text" list="ids" placeholder="id приміщення, напр. b-214" autocomplete="off">
+          <div class="row">
+            <button id="popup-cancel">Скасувати</button>
+            <button id="popup-save" class="primary">Зберегти</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <datalist id="ids"></datalist>
+  </section>
+
+  <aside class="panel">
+    <div class="section">
+      <h2>Що ще не відмічено на цьому поверсі</h2>
+      <div class="muted" id="progress-text">Обери план, щоб побачити список.</div>
+      <div class="progress"><div id="progress-bar"></div></div>
+      <div class="chips" id="remaining"></div>
+      <div id="armed-info" class="muted">Порада: натисни на id тут, а потім клікни на план — без введення вручну.
+        <kbd>Esc</kbd> — скасувати вибір.</div>
+    </div>
+
+    <div class="section">
+      <h2>Відмічені точки <span class="muted" id="count"></span></h2>
+      <div id="points-wrap"><table id="points"></table></div>
+    </div>
+
+    <div class="section">
+      <h2>Результат для data/plan_coords.yaml</h2>
+      <textarea id="output" readonly></textarea>
+      <div class="toolbar" style="margin:8px 0 0">
+        <button id="copy" class="primary">📋 Скопіювати</button>
+        <button id="download">⬇️ Завантажити .yaml</button>
+        <button id="clear" class="danger">Очистити все</button>
+      </div>
+      <div id="msg" class="msg"></div>
+      <details style="margin-top:10px">
+        <summary>Продовжити з наявного plan_coords.yaml</summary>
+        <textarea id="import-text" placeholder="Встав сюди вміст data/plan_coords.yaml" style="min-height:90px;margin-top:6px"></textarea>
+        <button id="import" style="margin-top:6px">Імпортувати</button>
+      </details>
+    </div>
+  </aside>
+</main>
+
+<script>
+"use strict";
+// Список приміщень, що є на планах (згенеровано з data/rooms.yaml під час збирання проєкту).
+// Якщо додаси нові кімнати — їх id можна вводити вручну, калібратор лише попередить.
+const KNOWN = [
+ {
+  "id": "drahomanova_entrance",
+  "building": "drahomanova",
+  "floor": 1,
+  "label": "Головний вхід",
+  "short": "Вхід"
+ },
+ {
+  "id": "b-lab10",
+  "building": "drahomanova",
+  "floor": 1,
+  "label": "Комп'ютерна лабораторія №10",
+  "short": "№10"
+ },
+ {
+  "id": "b-102",
+  "building": "drahomanova",
+  "floor": 1,
+  "label": "Приміщення 102",
+  "short": "102"
+ },
+ {
+  "id": "b-103",
+  "building": "drahomanova",
+  "floor": 1,
+  "label": "Приміщення 103",
+  "short": "103"
+ },
+ {
+  "id": "b-zk-rks",
+  "building": "drahomanova",
+  "floor": 1,
+  "label": "Кабінет завідувача кафедри РКС",
+  "short": "Кабінет завідувача кафедри РКС"
+ },
+ {
+  "id": "b-106",
+  "building": "drahomanova",
+  "floor": 1,
+  "label": "Спецлабораторія 106",
+  "short": "106"
+ },
+ {
+  "id": "b-lab5",
+  "building": "drahomanova",
+  "floor": 1,
+  "label": "Комп'ютерна лабораторія №5",
+  "short": "№5"
+ },
+ {
+  "id": "b-wardrobe",
+  "building": "drahomanova",
+  "floor": 1,
+  "label": "Гардероб",
+  "short": "Гардероб"
+ },
+ {
+  "id": "b-108",
+  "building": "drahomanova",
+  "floor": 1,
+  "label": "Приміщення 108",
+  "short": "108"
+ },
+ {
+  "id": "b-buffet",
+  "building": "drahomanova",
+  "floor": 1,
+  "label": "Буфет",
+  "short": "Буфет"
+ },
+ {
+  "id": "b-lab-microsystems",
+  "building": "drahomanova",
+  "floor": 1,
+  "label": "Лабораторія мікросистем",
+  "short": "Лабораторія мікросистем"
+ },
+ {
+  "id": "b-aud3",
+  "building": "drahomanova",
+  "floor": 1,
+  "label": "Аудиторія 3",
+  "short": "3 АУД"
+ },
+ {
+  "id": "b-113",
+  "building": "drahomanova",
+  "floor": 1,
+  "label": "Приміщення 113",
+  "short": "113"
+ },
+ {
+  "id": "b-114",
+  "building": "drahomanova",
+  "floor": 1,
+  "label": "Приміщення 114",
+  "short": "114"
+ },
+ {
+  "id": "b-lab-semiconductor",
+  "building": "drahomanova",
+  "floor": 1,
+  "label": "Лабораторія напівпровідникової електроніки",
+  "short": "Лабораторія напівпровідникової електроніки"
+ },
+ {
+  "id": "b-200",
+  "building": "drahomanova",
+  "floor": 2,
+  "label": "Приміщення 200",
+  "short": "200"
+ },
+ {
+  "id": "b-201",
+  "building": "drahomanova",
+  "floor": 2,
+  "label": "Приміщення 201",
+  "short": "201"
+ },
+ {
+  "id": "b-self-government",
+  "building": "drahomanova",
+  "floor": 2,
+  "label": "Студентське самоврядування",
+  "short": "Студентське самоврядування"
+ },
+ {
+  "id": "b-203",
+  "building": "drahomanova",
+  "floor": 2,
+  "label": "Приміщення 203",
+  "short": "203"
+ },
+ {
+  "id": "b-204",
+  "building": "drahomanova",
+  "floor": 2,
+  "label": "Аудиторія 204",
+  "short": "204"
+ },
+ {
+  "id": "b-wc-2",
+  "building": "drahomanova",
+  "floor": 2,
+  "label": "WC (чоловічий)",
+  "short": "WC (чоловічий)"
+ },
+ {
+  "id": "b-deanery",
+  "building": "drahomanova",
+  "floor": 2,
+  "label": "Деканат",
+  "short": "Деканат"
+ },
+ {
+  "id": "b-aud1",
+  "building": "drahomanova",
+  "floor": 2,
+  "label": "Аудиторія 1",
+  "short": "1 АУД"
+ },
+ {
+  "id": "b-214",
+  "building": "drahomanova",
+  "floor": 2,
+  "label": "Спецлабораторія 214",
+  "short": "214"
+ },
+ {
+  "id": "b-212",
+  "building": "drahomanova",
+  "floor": 2,
+  "label": "Приміщення 212",
+  "short": "212"
+ },
+ {
+  "id": "b-211",
+  "building": "drahomanova",
+  "floor": 2,
+  "label": "Приміщення 211",
+  "short": "211"
+ },
+ {
+  "id": "b-lab9",
+  "building": "drahomanova",
+  "floor": 2,
+  "label": "Комп'ютерна лабораторія №9",
+  "short": "№9"
+ },
+ {
+  "id": "b-aud2",
+  "building": "drahomanova",
+  "floor": 2,
+  "label": "Аудиторія 2",
+  "short": "2 АУД"
+ },
+ {
+  "id": "b-lab8",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Комп'ютерна лабораторія №8",
+  "short": "№8"
+ },
+ {
+  "id": "b-302",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Приміщення 302",
+  "short": "302"
+ },
+ {
+  "id": "b-303",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Приміщення 303",
+  "short": "303"
+ },
+ {
+  "id": "b-304",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Приміщення 304",
+  "short": "304"
+ },
+ {
+  "id": "b-wc-3",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "WC (жіночий)",
+  "short": "WC (жіночий)"
+ },
+ {
+  "id": "b-312",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Приміщення 312",
+  "short": "312"
+ },
+ {
+  "id": "b-311",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Приміщення 311",
+  "short": "311"
+ },
+ {
+  "id": "b-zk-sp",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Кабінет завідувача кафедри СП",
+  "short": "Кабінет завідувача кафедри СП"
+ },
+ {
+  "id": "b-storage",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Склад",
+  "short": "Склад"
+ },
+ {
+  "id": "b-314",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Приміщення 314",
+  "short": "314"
+ },
+ {
+  "id": "b-315",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Приміщення 315",
+  "short": "315"
+ },
+ {
+  "id": "b-317",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Приміщення 317",
+  "short": "317"
+ },
+ {
+  "id": "b-316",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Приміщення 316",
+  "short": "316"
+ },
+ {
+  "id": "b-lab11",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Комп'ютерна лабораторія №11",
+  "short": "№11"
+ },
+ {
+  "id": "b-306",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Приміщення 306",
+  "short": "306"
+ },
+ {
+  "id": "b-307",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Приміщення 307",
+  "short": "307"
+ },
+ {
+  "id": "b-308",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Приміщення 308",
+  "short": "308"
+ },
+ {
+  "id": "b-309",
+  "building": "drahomanova",
+  "floor": 3,
+  "label": "Приміщення 309",
+  "short": "309"
+ },
+ {
+  "id": "b-400",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Приміщення 400",
+  "short": "400"
+ },
+ {
+  "id": "b-401",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Спецлабораторія 401",
+  "short": "401"
+ },
+ {
+  "id": "b-aud5",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Аудиторія 5",
+  "short": "5 АУД"
+ },
+ {
+  "id": "b-403",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Спецлабораторія 403",
+  "short": "403"
+ },
+ {
+  "id": "b-zk-fbe",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Кабінет завідувача кафедри ФБЕ",
+  "short": "Кабінет завідувача кафедри ФБЕ"
+ },
+ {
+  "id": "b-wc-4",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "WC (чоловічий)",
+  "short": "WC (чоловічий)"
+ },
+ {
+  "id": "b-412",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Приміщення 412",
+  "short": "412"
+ },
+ {
+  "id": "b-411",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Приміщення 411",
+  "short": "411"
+ },
+ {
+  "id": "b-413",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Приміщення 413",
+  "short": "413"
+ },
+ {
+  "id": "b-414",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Приміщення 414",
+  "short": "414"
+ },
+ {
+  "id": "b-415",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Спецлабораторія 415",
+  "short": "415"
+ },
+ {
+  "id": "b-417",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Спецлабораторія 417",
+  "short": "417"
+ },
+ {
+  "id": "b-416",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Приміщення 416",
+  "short": "416"
+ },
+ {
+  "id": "b-405",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Спецлабораторія 405",
+  "short": "405"
+ },
+ {
+  "id": "b-405a",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Приміщення 405а",
+  "short": "405а"
+ },
+ {
+  "id": "b-407",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Приміщення 407",
+  "short": "407"
+ },
+ {
+  "id": "b-aud4",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Аудиторія 4",
+  "short": "4 АУД"
+ },
+ {
+  "id": "b-409",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Спецлабораторія 409",
+  "short": "409"
+ },
+ {
+  "id": "b-410",
+  "building": "drahomanova",
+  "floor": 4,
+  "label": "Приміщення 410",
+  "short": "410"
+ }
+];
+const STORAGE_KEY = "faculty-nav-calibrate.v1";
+
+const $ = (id) => document.getElementById(id);
+const knownById = new Map(KNOWN.map((r) => [r.id, r]));
+let points = loadPoints();          // id → {x, y, floor}
+let currentFloor = null;
+let currentBuilding = null;         // з назви файлу: drahomanova_2.jpg → drahomanova
+let armedId = null;
+let pending = null;                 // {x, y} для попапу
+
+// ───────── збереження в браузері ─────────
+function loadPoints() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch { return {}; }
+}
+function savePoints() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(points)); } catch { /* приватний режим — не страшно */ }
+}
+
+// ───────── завантаження плану ─────────
+$("file").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const m = file.name.match(/^([a-z]+)_(\d)\.[a-z]+$/i);
+  if (m) { $("floor").value = m[2]; currentBuilding = m[1].toLowerCase(); } else { currentBuilding = null; }
+  currentFloor = $("floor").value ? Number($("floor").value) : null;
+  $("file-name").textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = () => {
+    $("plan").onload = () => { $("empty").hidden = true; $("stage").hidden = false; applyZoom(); render(); };
+    $("plan").src = reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+$("floor").addEventListener("change", () => {
+  currentFloor = $("floor").value ? Number($("floor").value) : null;
+  disarm(); render();
+});
+
+$("zoom").addEventListener("input", applyZoom);
+function applyZoom() {
+  const img = $("plan");
+  if (!img.naturalWidth) return;
+  const z = Number($("zoom").value) / 100;
+  img.style.width = Math.round(img.naturalWidth * z) + "px";
+  $("zoom-val").textContent = Math.round(z * 100) + "%";
+}
+
+// ───────── клік по плану ─────────
+$("plan").addEventListener("click", (e) => {
+  const img = $("plan");
+  const rect = img.getBoundingClientRect();
+  const x = Math.round((e.clientX - rect.left) * img.naturalWidth / rect.width);
+  const y = Math.round((e.clientY - rect.top) * img.naturalHeight / rect.height);
+  if (armedId) { place(armedId, x, y); return; }
+  openPopup(x, y, e.clientX - $("stage").getBoundingClientRect().left, e.clientY - $("stage").getBoundingClientRect().top);
+});
+
+function openPopup(x, y, px, py) {
+  pending = { x, y };
+  const pop = $("popup");
+  $("popup-coords").textContent = `x: ${x}, y: ${y} (пікселі оригіналу)`;
+  $("popup-id").value = "";
+  pop.style.display = "block";
+  const stage = $("stage");
+  pop.style.left = Math.min(px + 12, stage.clientWidth - 260) + "px";
+  pop.style.top = Math.min(py + 12, stage.clientHeight - 110) + "px";
+  $("popup-id").focus();
+}
+function closePopup() { $("popup").style.display = "none"; pending = null; }
+$("popup").addEventListener("click", (e) => e.stopPropagation());
+$("popup-cancel").addEventListener("click", closePopup);
+$("popup-save").addEventListener("click", savePopup);
+$("popup-id").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") savePopup();
+  if (e.key === "Escape") closePopup();
+});
+function savePopup() {
+  const id = $("popup-id").value.trim();
+  if (!id || !pending) return;
+  if (!/^[a-z0-9][a-z0-9_-]*$/.test(id)) { flash("id: лише малі латинські літери, цифри, «-» і «_».", "warn"); return; }
+  place(id, pending.x, pending.y);
+  closePopup();
+}
+
+function place(id, x, y) {
+  const known = knownById.get(id);
+  if (known && currentFloor && known.floor !== currentFloor &&
+      !confirm(`${id} за даними на ${known.floor} поверсі, а відкрито план ${currentFloor} поверху. Все одно поставити тут?`)) return;
+  if (points[id] && !confirm(`${id} уже відмічено (x: ${points[id].x}, y: ${points[id].y}). Перезаписати?`)) return;
+  points[id] = { x, y, floor: currentFloor };
+  savePoints();
+  if (!known) flash(`⚠️ ${id} немає у списку кімнат з планів. Перевір id в rooms.yaml (має бути on_plan: true).`, "warn");
+  else if (currentFloor && known.floor !== currentFloor)
+    flash(`⚠️ ${id} за даними на ${known.floor} поверсі, а відкрито план ${currentFloor} поверху.`, "warn");
+  else flash(`✔ ${id}: x ${x}, y ${y}`, "ok");
+  // автоматично «зарядити» наступну кімнату
+  const next = remainingForFloor()[0];
+  if (armedId && next) arm(next.id); else disarm();
+  render(id);
+}
+
+// ───────── вибір id з чипів ─────────
+function arm(id) {
+  armedId = id;
+  const r = knownById.get(id);
+  $("armed-info").innerHTML = `Обрано: <b>${id}</b> — ${r ? r.label : ""}. Клікни на план. <kbd>Esc</kbd> — скасувати.`;
+  $("armed-info").classList.remove("muted");
+  renderRemaining();
+}
+function disarm() {
+  armedId = null;
+  $("armed-info").innerHTML = "Порада: натисни на id тут, а потім клікни на план — без введення вручну. <kbd>Esc</kbd> — скасувати вибір.";
+  $("armed-info").classList.add("muted");
+  renderRemaining();
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { disarm(); closePopup(); } });
+
+function remainingForFloor() {
+  if (!currentFloor) return [];
+  return onThisPlan().filter((r) => !points[r.id]);
+}
+function onThisPlan() {
+  if (!currentFloor) return [];
+  return KNOWN.filter((r) => r.floor === currentFloor && (!currentBuilding || r.building === currentBuilding));
+}
+
+// ───────── відмальовування ─────────
+function render(flashId) {
+  renderMarkers(flashId);
+  renderRemaining();
+  renderTable();
+  renderOutput();
+  const ids = $("ids");
+  ids.innerHTML = "";
+  const list = currentFloor ? onThisPlan() : KNOWN;
+  for (const r of list) {
+    const o = document.createElement("option");
+    o.value = r.id; o.label = r.label;
+    ids.appendChild(o);
+  }
+}
+
+function renderMarkers(flashId) {
+  document.querySelectorAll(".marker").forEach((m) => m.remove());
+  const img = $("plan");
+  if (!img.naturalWidth) return;
+  for (const [id, p] of Object.entries(points)) {
+    if (currentFloor && p.floor && p.floor !== currentFloor) continue;
+    const m = document.createElement("div");
+    m.className = "marker" + (id.endsWith("_entrance") ? " entrance" : "") + (id === flashId ? " flash" : "");
+    m.style.left = (p.x / img.naturalWidth * 100) + "%";
+    m.style.top = (p.y / img.naturalHeight * 100) + "%";
+    const k = knownById.get(id);
+    m.innerHTML = `<div class="dot"></div><div class="tag">${escapeHtml(k ? k.short : id)}</div>`;
+    $("stage").appendChild(m);
+  }
+}
+
+function renderRemaining() {
+  const box = $("remaining");
+  box.innerHTML = "";
+  if (!currentFloor) { $("progress-text").textContent = "Обери план, щоб побачити список."; $("progress-bar").style.width = "0"; return; }
+  const all = onThisPlan();
+  const left = remainingForFloor();
+  const done = all.length - left.length;
+  $("progress-text").textContent = left.length
+    ? `Поверх ${currentFloor}: відмічено ${done} з ${all.length}`
+    : `Поверх ${currentFloor}: усе відмічено 🎉`;
+  $("progress-bar").style.width = all.length ? (done / all.length * 100) + "%" : "0";
+  for (const r of left) {
+    const c = document.createElement("button");
+    c.className = "chip" + (r.id.endsWith("_entrance") ? " entrance" : "") + (r.id === armedId ? " armed" : "");
+    c.textContent = r.short;
+    c.title = `${r.id} — ${r.label}`;
+    c.addEventListener("click", () => (armedId === r.id ? disarm() : arm(r.id)));
+    box.appendChild(c);
+  }
+}
+
+function sortedIds() {
+  return Object.keys(points).sort((a, b) => {
+    const fa = points[a].floor || 9, fb = points[b].floor || 9;
+    return fa - fb || a.localeCompare(b, "uk", { numeric: true });
+  });
+}
+
+function renderTable() {
+  const t = $("points");
+  t.innerHTML = "";
+  const ids = sortedIds();
+  $("count").textContent = `(${ids.length})`;
+  for (const id of ids) {
+    const p = points[id];
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><b>${escapeHtml(id)}</b></td><td class="num">${p.floor ? p.floor + " пов." : ""}</td>
+      <td class="num">${p.x}, ${p.y}</td><td style="text-align:right"><button class="danger" title="Видалити">✕</button></td>`;
+    tr.querySelector("button").addEventListener("click", () => { delete points[id]; savePoints(); render(); });
+    t.appendChild(tr);
+  }
+}
+
+function buildYaml() {
+  const ids = sortedIds();
+  if (!ids.length) return "coords: {}\n";
+  let out = "coords:\n";
+  let lastFloor = null;
+  for (const id of ids) {
+    const p = points[id];
+    if (p.floor !== lastFloor) { out += `  # ── ${p.floor ? p.floor + " поверх" : "поверх не вказано"} ──\n`; lastFloor = p.floor; }
+    out += `  ${id}: {x: ${p.x}, y: ${p.y}}\n`;
+  }
+  return out;
+}
+function renderOutput() { $("output").value = buildYaml(); }
+
+// ───────── експорт / імпорт ─────────
+$("copy").addEventListener("click", async () => {
+  const text = buildYaml();
+  try { await navigator.clipboard.writeText(text); flash("Скопійовано. Встав замість рядка «coords: {}» у data/plan_coords.yaml.", "ok"); }
+  catch { $("output").select(); document.execCommand("copy"); flash("Скопійовано (через виділення).", "ok"); }
+});
+$("download").addEventListener("click", () => {
+  const header = "# Згенеровано tools/calibrate.html\n";
+  const blob = new Blob([header + buildYaml()], { type: "text/yaml;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "plan_coords.yaml"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("clear").addEventListener("click", () => {
+  if (!Object.keys(points).length || !confirm("Видалити всі відмічені точки?")) return;
+  points = {}; savePoints(); render(); flash("Очищено.", "ok");
+});
+$("import").addEventListener("click", () => {
+  const re = /^\s*([a-z0-9][a-z0-9_-]*)\s*:\s*\{\s*x\s*:\s*(\d+)\s*,\s*y\s*:\s*(\d+)\s*\}/gim;
+  let m, n = 0;
+  const text = $("import-text").value;
+  while ((m = re.exec(text))) {
+    const k = knownById.get(m[1]);
+    points[m[1]] = { x: Number(m[2]), y: Number(m[3]), floor: k ? k.floor : null };
+    n++;
+  }
+  savePoints(); render();
+  flash(n ? `Імпортовано точок: ${n}` : "Не знайдено рядків формату «id: {x: .., y: ..}».", n ? "ok" : "warn");
+});
+
+function flash(text, kind) {
+  const el = $("msg");
+  el.textContent = text; el.className = "msg " + kind;
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+render();
+</script>
+</body>
+</html>

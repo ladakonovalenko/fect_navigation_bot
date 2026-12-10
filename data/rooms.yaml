@@ -1,0 +1,774 @@
+# Дані бота-навігатора. Неофіційний студентський проєкт.
+#
+# Поля приміщення (rooms):
+#   id              — унікальний ідентифікатор (латиниця, цифри, дефіс)
+#   building        — id корпусу (drahomanova / tarnavskoho)
+#   kind            — auditorium | computer_lab | special_lab | service | unknown
+#                     (unknown — тип невідомий, рядок «Тип» не показується)
+#   number          — номер приміщення («405а», «АК-1»); латинська a → кирилична а автоматично
+#   lab_number      — номер комп'ютерної лабораторії (лише для kind: computer_lab)
+#   name, aliases   — назва та синоніми для пошуку за назвою
+#   floor           — поверх (не вказано → не показується)
+#   floor_confirmed — false: поверх показується як «ймовірно», кафедра за поверхом НЕ показується
+#   verified        — false: під відповіддю «⚠️ дані уточнюються»
+#   location        — опис розташування на поверсі
+#   temporary_location — {room: <id>, note: <текст>} — тимчасове місце (бот показує його)
+#   on_plan         — приміщення є на плані поверху (без цього план не надсилається)
+#   plan_x, plan_y  — НЕ заповнювати тут: координати живуть у data/plan_coords.yaml
+#   department      — inherit (з поверху, за замовчуванням) | none (кафедри немає)
+#                     | unknown (невідома, не показувати) | <id кафедри> (override)
+#   route           — маршрут від головного входу (поки порожньо)
+#   note            — довільна примітка, показується користувачу
+
+buildings:
+  - id: drahomanova
+    letter: "Б"
+    short_name: "Драгоманова, 50"
+    address: "вул. Драгоманова, 50, Львів, 79005"
+    entrance: "Головний вхід — на 1 поверсі, під нижніми центральними сходами."
+    plans:
+      1: assets/plans/drahomanova_1.jpg
+      2: assets/plans/drahomanova_2.jpg
+      3: assets/plans/drahomanova_3.jpg
+      4: assets/plans/drahomanova_4.jpg
+
+  - id: tarnavskoho
+    letter: "Т"
+    short_name: "Тарнавського, 107"
+    address: "вул. Генерала Тарнавського, 107, Львів, 79017"
+
+floors:
+  # Драгоманова, 50 (Б)
+  - {building: drahomanova, number: 1, department: rks}
+  - {building: drahomanova, number: 2, department: null, note: "адміністративний поверх"}
+  - {building: drahomanova, number: 3, department: sp}
+  - {building: drahomanova, number: 4, department: fbe}
+  # Тарнавського, 107 (Т)
+  - {building: tarnavskoho, number: 1, department: null, note: "загальні аудиторії"}
+  - {building: tarnavskoho, number: 2, department: opto}
+  - {building: tarnavskoho, number: 3, department: radiophys}
+  - {building: tarnavskoho, number: 4, department: sensor}
+
+departments:
+  - id: rks
+    name: "Кафедра радіоелектронних і комп'ютерних систем"
+    short: "РКС"
+    head: "проф. Оленич І. Б."
+    head_office: b-zk-rks
+    synonyms: ["радіоелектронних", "радіоелектронні", "радіоелектронна", "радіоелектроніка"]
+
+  - id: sp
+    name: "Кафедра системного проєктування"
+    short: "СП"
+    head: "доц. Шувар Р. Я."
+    head_office: b-zk-sp
+    synonyms:
+      - "системне проєктування"
+      - "системне проектування"
+      - "системного проєктування"
+      - "системного проектування"
+      - "проєктування"
+      - "проектування"
+
+  - id: fbe
+    name: "Кафедра фізичної та біомедичної електроніки"
+    short: "ФБЕ"
+    head: "проф. Бордун О. М."
+    head_office: b-zk-fbe
+    synonyms: ["біомедична", "біомедичної", "біомедичний", "біомедичн"]
+
+  - id: opto
+    name: "Кафедра оптоелектроніки та інформаційних технологій"
+    head: "в.о. доц. Корчак Ю. М."
+    synonyms: ["оптоелектроніка", "оптоелектроніки", "оптоелектрон"]
+
+  - id: radiophys
+    name: "Кафедра радіофізики та комп'ютерних технологій"
+    head: "проф. Карбовник І. Д."
+    synonyms: ["радіофізика", "радіофізики", "радіофізик"]
+
+  - id: sensor
+    name: "Кафедра сенсорної та напівпровідникової електроніки"
+    head: "проф. Лучечко А. П."
+    synonyms:
+      - "сенсорна"
+      - "сенсорної"
+      - "сенсорики"
+      - "сенсорика"
+      - "напівпровідникова"
+      - "напівпровідникової"
+
+rooms:
+  # ════════════════════════ Драгоманова, 50 (Б) — 1 поверх ════════════════════════
+  - id: b-lab10
+    building: drahomanova
+    kind: computer_lab
+    lab_number: 10
+    number: "101"
+    floor: 1
+    location: "нижнє ліве крило, крайня ліва кімната"
+    on_plan: true
+    department: unknown
+    verified: false
+
+  - id: b-102
+    building: drahomanova
+    kind: unknown
+    number: "102"
+    floor: 1
+    location: "нижнє ліве крило"
+    on_plan: true
+
+  - id: b-103
+    building: drahomanova
+    kind: unknown
+    number: "103"
+    floor: 1
+    location: "нижнє ліве крило"
+    on_plan: true
+
+  - id: b-zk-rks
+    building: drahomanova
+    kind: service
+    name: "Кабінет завідувача кафедри РКС"
+    aliases: ["З.К. РКС", "зк ркс", "завідувач ркс"]
+    floor: 1
+    location: "нижнє ліве крило, біля нижніх сходів"
+    on_plan: true
+
+  - id: b-lab14
+    building: drahomanova
+    kind: computer_lab
+    lab_number: 14
+    number: "105"
+    floor: 1
+    department: unknown
+    verified: false
+    note: "Є в розкладі на сайті, але на плані поверху не підписана."
+
+  - id: b-106
+    building: drahomanova
+    kind: special_lab
+    number: "106"
+    floor: 1
+    location: "нижній правий ряд, крайня права"
+    on_plan: true
+
+  - id: b-lab5
+    building: drahomanova
+    kind: computer_lab
+    lab_number: 5
+    floor: 1
+    location: "нижній правий ряд, між гардеробом і 106"
+    on_plan: true
+    department: sp
+    temporary_location:
+      room: b-203
+      note: "через ремонт тимчасово перенесена в ауд. 203"
+
+  - id: b-wardrobe
+    building: drahomanova
+    kind: service
+    name: "Гардероб"
+    aliases: ["гардероб"]
+    floor: 1
+    location: "нижній правий ряд"
+    on_plan: true
+
+  - id: b-108
+    building: drahomanova
+    kind: unknown
+    number: "108"
+    floor: 1
+    location: "центр, під лабораторією мікросистем"
+    on_plan: true
+
+  - id: b-buffet
+    building: drahomanova
+    kind: service
+    name: "Буфет"
+    aliases: ["буфет"]
+    floor: 1
+    location: "центр, ліворуч від 108"
+    on_plan: true
+
+  - id: b-lab-microsystems
+    building: drahomanova
+    kind: special_lab
+    name: "Лабораторія мікросистем"
+    aliases: ["лаб мікросистем", "мікросистем", "мікросистеми"]
+    floor: 1
+    location: "центр, під 3 АУД"
+    on_plan: true
+    department: rks  # за правилом поверху; змінити тут, якщо з'ясується інакше
+
+  - id: b-aud3
+    building: drahomanova
+    kind: auditorium
+    number: "3"
+    name: "Аудиторія 3"
+    aliases: ["3 АУД"]
+    floor: 1
+    location: "центр"
+    on_plan: true
+    department: none
+    note: "Загальна аудиторія факультету."
+
+  - id: b-113
+    building: drahomanova
+    kind: unknown
+    number: "113"
+    floor: 1
+    location: "верхній блок, над 3 АУД"
+    on_plan: true
+
+  - id: b-114
+    building: drahomanova
+    kind: unknown
+    number: "114"
+    floor: 1
+    location: "верхній блок, над 3 АУД"
+    on_plan: true
+
+  - id: b-lab-semiconductor
+    building: drahomanova
+    kind: special_lab
+    name: "Лабораторія напівпровідникової електроніки"
+    aliases: ["лаб напівпровідникової електроніки", "напівпровідникової електроніки"]
+    floor: 1
+    location: "праве крило, над правими сходами"
+    on_plan: true
+    department: rks  # за правилом поверху; змінити тут, якщо з'ясується інакше
+
+  - id: b-115
+    building: drahomanova
+    kind: special_lab
+    number: "115"
+    floor: 1
+    verified: false
+    note: "Є в розкладі на сайті, але на плані поверху не знайдена."
+
+  - id: b-117
+    building: drahomanova
+    kind: special_lab
+    number: "117"
+    floor: 1
+    verified: false
+    note: "Є в розкладі на сайті, але на плані поверху не знайдена."
+
+  # ════════════════════════ Драгоманова, 50 (Б) — 2 поверх ════════════════════════
+  - id: b-200
+    building: drahomanova
+    kind: unknown
+    number: "200"
+    floor: 2
+    location: "підпис у коридорі нижнього лівого крила"
+    on_plan: true
+    verified: false
+    note: "Незрозуміло, чи це окрема кімната."
+
+  - id: b-201
+    building: drahomanova
+    kind: unknown
+    number: "201"
+    floor: 2
+    location: "нижнє ліве крило, крайня ліва"
+    on_plan: true
+
+  - id: b-self-government
+    building: drahomanova
+    kind: service
+    name: "Студентське самоврядування"
+    aliases: ["самоврядування", "студентське самоврядування"]
+    floor: 2
+    location: "нижнє ліве крило, між 201 і 203"
+    on_plan: true
+
+  - id: b-203
+    building: drahomanova
+    kind: unknown
+    number: "203"
+    floor: 2
+    location: "нижнє ліве крило"
+    on_plan: true
+
+  - id: b-204
+    building: drahomanova
+    kind: auditorium
+    number: "204"
+    floor: 2
+    location: "нижнє ліве крило, біля нижніх сходів"
+    on_plan: true
+
+  - id: b-wc-2
+    building: drahomanova
+    kind: service
+    name: "WC (чоловічий)"
+    aliases: ["туалет", "wc", "вбиральня", "туалет чоловічий"]
+    floor: 2
+    location: "ліворуч від центрального коридору"
+    on_plan: true
+
+  - id: b-deanery
+    building: drahomanova
+    kind: service
+    name: "Деканат"
+    aliases: ["деканат"]
+    floor: 2
+    location: "верхній лівий блок"
+    on_plan: true
+
+  - id: b-aud1
+    building: drahomanova
+    kind: auditorium
+    number: "1"
+    name: "Аудиторія 1"
+    aliases: ["1 АУД"]
+    floor: 2
+    location: "центр"
+    on_plan: true
+    department: none
+    note: "Загальна аудиторія факультету (лекційна)."
+
+  - id: b-214
+    building: drahomanova
+    kind: special_lab
+    number: "214"
+    floor: 2
+    location: "верхній блок, над 1 АУД"
+    on_plan: true
+
+  - id: b-212
+    building: drahomanova
+    kind: unknown
+    number: "212"
+    floor: 2
+    location: "праве крило, над правими сходами"
+    on_plan: true
+
+  - id: b-211
+    building: drahomanova
+    kind: unknown
+    number: "211"
+    floor: 2
+    location: "праве крило, над правими сходами"
+    on_plan: true
+
+  - id: b-lab9
+    building: drahomanova
+    kind: computer_lab
+    lab_number: 9
+    number: "205"
+    floor: 2
+    location: "нижній правий ряд, ліворуч від 2 АУД"
+    on_plan: true
+    department: sp
+
+  - id: b-aud2
+    building: drahomanova
+    kind: auditorium
+    number: "2"
+    name: "Аудиторія 2"
+    aliases: ["2 АУД"]
+    floor: 2
+    location: "нижній правий ряд"
+    on_plan: true
+    department: none
+    note: "Загальна аудиторія факультету (лекційна)."
+
+  # ════════════════════════ Драгоманова, 50 (Б) — 3 поверх ════════════════════════
+  - id: b-lab8
+    building: drahomanova
+    kind: computer_lab
+    lab_number: 8
+    number: "301"
+    floor: 3
+    location: "нижнє ліве крило, крайня ліва"
+    on_plan: true
+    department: sp
+
+  - id: b-302
+    building: drahomanova
+    kind: unknown
+    number: "302"
+    floor: 3
+    location: "нижнє ліве крило, біля нижніх сходів"
+    on_plan: true
+
+  - id: b-303
+    building: drahomanova
+    kind: unknown
+    number: "303"
+    floor: 3
+    location: "нижнє ліве крило, біля нижніх сходів"
+    on_plan: true
+
+  - id: b-304
+    building: drahomanova
+    kind: unknown
+    number: "304"
+    floor: 3
+    location: "нижнє ліве крило, біля нижніх сходів"
+    on_plan: true
+
+  - id: b-wc-3
+    building: drahomanova
+    kind: service
+    name: "WC (жіночий)"
+    aliases: ["туалет", "wc", "вбиральня", "туалет жіночий"]
+    floor: 3
+    location: "ліворуч від центрального коридору"
+    on_plan: true
+
+  - id: b-312
+    building: drahomanova
+    kind: unknown
+    number: "312"
+    floor: 3
+    location: "верхній лівий блок"
+    on_plan: true
+
+  - id: b-311
+    building: drahomanova
+    kind: unknown
+    number: "311"
+    floor: 3
+    location: "верхній лівий блок"
+    on_plan: true
+
+  - id: b-zk-sp
+    building: drahomanova
+    kind: service
+    name: "Кабінет завідувача кафедри СП"
+    aliases: ["З.К. СП", "зк сп", "завідувач сп"]
+    floor: 3
+    location: "верхній лівий блок, під 311"
+    on_plan: true
+
+  - id: b-storage
+    building: drahomanova
+    kind: service
+    name: "Склад"
+    aliases: ["склад"]
+    floor: 3
+    location: "центр (ряд під великим непідписаним блоком)"
+    on_plan: true
+
+  - id: b-314
+    building: drahomanova
+    kind: unknown
+    number: "314"
+    floor: 3
+    location: "центр (ряд під великим непідписаним блоком)"
+    on_plan: true
+
+  - id: b-315
+    building: drahomanova
+    kind: unknown
+    number: "315"
+    floor: 3
+    location: "центр (ряд під великим непідписаним блоком)"
+    on_plan: true
+
+  - id: b-317
+    building: drahomanova
+    kind: unknown
+    number: "317"
+    floor: 3
+    location: "праве крило, над правими сходами"
+    on_plan: true
+
+  - id: b-316
+    building: drahomanova
+    kind: unknown
+    number: "316"
+    floor: 3
+    location: "праве крило, над правими сходами"
+    on_plan: true
+
+  - id: b-lab11
+    building: drahomanova
+    kind: computer_lab
+    lab_number: 11
+    number: "305"
+    floor: 3
+    location: "нижній правий ряд, крайня ліва"
+    on_plan: true
+    department: sp
+
+  - id: b-306
+    building: drahomanova
+    kind: unknown
+    number: "306"
+    floor: 3
+    location: "нижній правий ряд"
+    on_plan: true
+
+  - id: b-307
+    building: drahomanova
+    kind: unknown
+    number: "307"
+    floor: 3
+    location: "нижній правий ряд"
+    on_plan: true
+
+  - id: b-308
+    building: drahomanova
+    kind: unknown
+    number: "308"
+    floor: 3
+    location: "нижній правий ряд"
+    on_plan: true
+
+  - id: b-309
+    building: drahomanova
+    kind: unknown
+    number: "309"
+    floor: 3
+    location: "нижній правий ряд"
+    on_plan: true
+
+  - id: b-313
+    building: drahomanova
+    kind: special_lab
+    number: "313"
+    floor: 3
+    verified: false
+    note: "Є в розкладі на сайті, але на плані поверху не знайдена."
+
+  # ════════════════════════ Драгоманова, 50 (Б) — 4 поверх ════════════════════════
+  - id: b-400
+    building: drahomanova
+    kind: unknown  # у ТЗ «400, 401 (спецлаб.)» — неоднозначно, чи стосується «спецлаб.» обох
+    number: "400"
+    floor: 4
+    location: "нижнє ліве крило, крайні ліві"
+    on_plan: true
+
+  - id: b-401
+    building: drahomanova
+    kind: special_lab
+    number: "401"
+    floor: 4
+    location: "нижнє ліве крило, крайні ліві"
+    on_plan: true
+
+  - id: b-aud5
+    building: drahomanova
+    kind: auditorium
+    number: "5"
+    name: "Аудиторія 5"
+    aliases: ["5 АУД"]
+    floor: 4
+    location: "нижнє ліве крило"
+    on_plan: true
+    department: none
+    note: "Загальна аудиторія факультету."
+
+  - id: b-403
+    building: drahomanova
+    kind: special_lab
+    number: "403"
+    floor: 4
+    location: "нижнє ліве крило"
+    on_plan: true
+
+  - id: b-zk-fbe
+    building: drahomanova
+    kind: service
+    name: "Кабінет завідувача кафедри ФБЕ"
+    aliases: ["З.К. ФБЕ", "зк фбе", "завідувач фбе"]
+    floor: 4
+    location: "нижнє ліве крило, біля нижніх сходів"
+    on_plan: true
+
+  - id: b-wc-4
+    building: drahomanova
+    kind: service
+    name: "WC (чоловічий)"
+    aliases: ["туалет", "wc", "вбиральня", "туалет чоловічий"]
+    floor: 4
+    location: "ліворуч від центрального коридору"
+    on_plan: true
+
+  - id: b-412
+    building: drahomanova
+    kind: unknown
+    number: "412"
+    floor: 4
+    location: "верхній лівий блок (велика кімната)"
+    on_plan: true
+
+  - id: b-411
+    building: drahomanova
+    kind: unknown
+    number: "411"
+    floor: 4
+    location: "верхній лівий блок"
+    on_plan: true
+
+  - id: b-413
+    building: drahomanova
+    kind: unknown
+    number: "413"
+    floor: 4
+    location: "центр"
+    on_plan: true
+
+  - id: b-414
+    building: drahomanova
+    kind: unknown
+    number: "414"
+    floor: 4
+    location: "центр"
+    on_plan: true
+
+  - id: b-415
+    building: drahomanova
+    kind: special_lab
+    number: "415"
+    floor: 4
+    location: "центр"
+    on_plan: true
+
+  - id: b-417
+    building: drahomanova
+    kind: special_lab
+    number: "417"
+    floor: 4
+    location: "праве крило, над правими сходами"
+    on_plan: true
+
+  - id: b-416
+    building: drahomanova
+    kind: unknown
+    number: "416"
+    floor: 4
+    location: "праве крило, над правими сходами"
+    on_plan: true
+
+  - id: b-405
+    building: drahomanova
+    kind: special_lab
+    number: "405"
+    floor: 4
+    location: "нижній правий ряд"
+    on_plan: true
+
+  - id: b-405a
+    building: drahomanova
+    kind: unknown
+    number: "405а"
+    floor: 4
+    location: "нижній правий ряд"
+    on_plan: true
+
+  - id: b-407
+    building: drahomanova
+    kind: unknown
+    number: "407"
+    floor: 4
+    location: "нижній правий ряд"
+    on_plan: true
+
+  - id: b-aud4
+    building: drahomanova
+    kind: auditorium
+    number: "4"
+    name: "Аудиторія 4"
+    aliases: ["4 АУД"]
+    floor: 4
+    location: "нижній правий ряд, між 407 і 409"
+    on_plan: true
+    department: none
+    note: "Загальна аудиторія факультету."
+
+  - id: b-409
+    building: drahomanova
+    kind: special_lab
+    number: "409"
+    floor: 4
+    location: "нижній правий ряд, крайні праві"
+    on_plan: true
+
+  - id: b-410
+    building: drahomanova
+    kind: unknown
+    number: "410"
+    floor: 4
+    location: "нижній правий ряд, крайні праві"
+    on_plan: true
+
+  - id: b-406
+    building: drahomanova
+    kind: special_lab
+    number: "406"
+    floor: 4
+    verified: false
+    note: "Є в розкладі на сайті, але на плані поверху не знайдена."
+
+  - id: b-408
+    building: drahomanova
+    kind: special_lab
+    number: "408"
+    floor: 4
+    verified: false
+    note: "Є в розкладі на сайті, але на плані поверху не знайдена."
+
+  # ════════════════════════ Тарнавського, 107 (Т) ════════════════════════
+  # Планів немає. Аудиторії: перша цифра = поверх (офіційне правило з сайту).
+  - {id: t-122, building: tarnavskoho, kind: auditorium, number: "122", floor: 1}
+  - {id: t-123, building: tarnavskoho, kind: auditorium, number: "123", floor: 1}
+  - {id: t-128, building: tarnavskoho, kind: auditorium, number: "128", floor: 1}
+  - {id: t-129, building: tarnavskoho, kind: auditorium, number: "129", floor: 1}
+  - {id: t-129a, building: tarnavskoho, kind: auditorium, number: "129а", floor: 1}
+  - {id: t-130, building: tarnavskoho, kind: auditorium, number: "130", floor: 1}
+  - {id: t-213, building: tarnavskoho, kind: auditorium, number: "213", floor: 2}
+  - {id: t-312, building: tarnavskoho, kind: auditorium, number: "312", floor: 3}
+  - {id: t-406, building: tarnavskoho, kind: auditorium, number: "406", floor: 4}
+  - {id: t-407, building: tarnavskoho, kind: auditorium, number: "407", floor: 4}
+  - {id: t-413, building: tarnavskoho, kind: auditorium, number: "413", floor: 4}
+
+  # Комп'ютерні лабораторії
+  - {id: t-lab2, building: tarnavskoho, kind: computer_lab, lab_number: 2, floor: 1}
+  - {id: t-lab3, building: tarnavskoho, kind: computer_lab, lab_number: 3, floor: 1}
+  - {id: t-lab4, building: tarnavskoho, kind: computer_lab, lab_number: 4, floor: 1}
+  - {id: t-lab12, building: tarnavskoho, kind: computer_lab, lab_number: 12, floor: 1}
+  - {id: t-lab7, building: tarnavskoho, kind: computer_lab, lab_number: 7, floor: 2}
+  - {id: t-lab13, building: tarnavskoho, kind: computer_lab, lab_number: 13, floor: 2}
+  - {id: t-lab1, building: tarnavskoho, kind: computer_lab, lab_number: 1, floor: 3}
+  - {id: t-lab6, building: tarnavskoho, kind: computer_lab, lab_number: 6, floor: 3}
+
+  # Спецлабораторії: поверх за першою цифрою — НЕ підтверджено.
+  # Коли поверх підтвердиться: floor_confirmed: true і verified: true → кафедра з'явиться сама.
+  - {id: t-210, building: tarnavskoho, kind: special_lab, number: "210", floor: 2, floor_confirmed: false, verified: false}
+  - {id: t-218, building: tarnavskoho, kind: special_lab, number: "218", floor: 2, floor_confirmed: false, verified: false}
+  - id: t-223
+    building: tarnavskoho
+    kind: special_lab
+    number: "223"
+    floor: 2
+    floor_confirmed: false
+    verified: false
+    note: "В одному джерелі замість 218 вказано 223 — можливо, це те саме приміщення."
+  - id: t-313
+    building: tarnavskoho
+    kind: special_lab
+    number: "313"
+    aliases: ["к.313"]
+    floor: 3
+    floor_confirmed: false
+    verified: false
+    note: "Позначається як «к.313»."
+  - {id: t-405, building: tarnavskoho, kind: special_lab, number: "405", floor: 4, floor_confirmed: false, verified: false}
+  - {id: t-412, building: tarnavskoho, kind: special_lab, number: "412", floor: 4, floor_confirmed: false, verified: false}
+  - {id: t-412a, building: tarnavskoho, kind: special_lab, number: "412а", floor: 4, floor_confirmed: false, verified: false}
+  - {id: t-414, building: tarnavskoho, kind: special_lab, number: "414", floor: 4, floor_confirmed: false, verified: false}
+  - {id: t-416, building: tarnavskoho, kind: special_lab, number: "416", floor: 4, floor_confirmed: false, verified: false}
+  - {id: t-422, building: tarnavskoho, kind: special_lab, number: "422", floor: 4, floor_confirmed: false, verified: false}
+  - {id: t-423, building: tarnavskoho, kind: special_lab, number: "423", floor: 4, floor_confirmed: false, verified: false}
+  - {id: t-424, building: tarnavskoho, kind: special_lab, number: "424", floor: 4, floor_confirmed: false, verified: false}
+
+  # Спецкоди: тип і поверх невідомі.
+  - {id: t-ak1, building: tarnavskoho, kind: unknown, number: "АК-1", verified: false}
+  - {id: t-p002, building: tarnavskoho, kind: unknown, number: "П-002", verified: false}
