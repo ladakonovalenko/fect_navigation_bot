@@ -24,7 +24,7 @@ def test_webhook_app(tmp_path):
     # окремий набір роутерів: перезавантажуємо модулі хендлерів, щоб не конфліктувати з іншими тестами
     import importlib
     import bot.handlers as h
-    for mod in (h.commands, h.report, h.inline, h.search):
+    for mod in (h.commands, h.errors, h.report, h.inline, h.search):
         importlib.reload(mod)
     importlib.reload(h)
     import bot.__main__ as main_mod

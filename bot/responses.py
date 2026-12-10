@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+from html import unescape
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
@@ -17,6 +19,7 @@ from bot.formatting import (
     format_multiple,
     format_not_found,
     format_room,
+    room_title,
 )
 from bot.models import Department, Room
 from bot.not_found_log import log_not_found
@@ -26,6 +29,12 @@ from bot.search import SearchResult
 log = logging.getLogger(__name__)
 
 CAPTION_LIMIT = 1024
+
+
+def visible_len(html_text: str) -> int:
+    """Довжина так, як її рахує Telegram: без HTML-тегів, у UTF-16 (емодзі = 2)."""
+    plain = unescape(re.sub(r"<[^>]+>", "", html_text))
+    return len(plain.encode("utf-16-le")) // 2
 
 
 def plan_note(plan: PlanImage | None) -> str | None:
@@ -45,13 +54,15 @@ async def send_room(bot: Bot, chat_id: int, room: Room, dataset: Dataset, plans:
         plan = None
 
     text = format_room(room, dataset, plan_note=plan_note(plan))
-    markup = keyboards.room_actions(room)
+    me = await bot.me()
+    building = dataset.buildings[room.building]
+    markup = keyboards.room_actions(room, me.username, f"{room_title(room)} — {building.short_name}")
 
     if plan is None:
         await bot.send_message(chat_id, text, reply_markup=markup)
         return
 
-    caption_fits = len(text) <= CAPTION_LIMIT
+    caption_fits = visible_len(text) <= CAPTION_LIMIT
     if not caption_fits:
         await bot.send_message(chat_id, text, reply_markup=markup)
 

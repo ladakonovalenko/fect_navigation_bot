@@ -129,7 +129,7 @@ def test_room_with_plan_sends_photo(env):
     photo = s.sent(SendPhoto)[-1]
     assert "Спецлабораторія 214" in photo.caption
     assert "підсвічено зону: верхній блок" in photo.caption
-    assert photo.reply_markup.inline_keyboard[0][0].callback_data == ReportCb(id="b-214").pack()
+    assert photo.reply_markup.inline_keyboard[1][0].callback_data == ReportCb(id="b-214").pack()
 
 
 def test_file_id_reused(env):
@@ -253,3 +253,56 @@ def test_room_reply_has_route(env):
     dp, bot, s = env
     feed(dp, bot, text_update("деканат"))
     assert "Як дійти" in s.sent(SendPhoto)[-1].caption
+
+
+# ── help, помилки, ліміт звітів, «Поділитися», «Поруч» ──
+
+def test_help_has_real_username(env):
+    dp, bot, s = env
+    feed(dp, bot, text_update("/help"))
+    text = s.sent(SendMessage)[-1].text
+    assert "@test_nav_bot 214" in text and "ім'я_бота" not in text
+
+
+def test_error_handler_answers_user(env, monkeypatch):
+    dp, bot, s = env
+
+    def boom(_):
+        raise RuntimeError("test crash")
+    monkeypatch.setattr(dp["engine"], "search", boom)
+    feed(dp, bot, text_update("214"))
+    assert "Щось пішло не так" in s.sent(SendMessage)[-1].text
+
+
+def test_report_cooldown(env):
+    from bot.handlers import report
+    dp, bot, s = env
+    report._last_report.clear()
+    feed(dp, bot, callback_update(ReportCb(id="b-214").pack()), text_update("перший звіт"))
+    feed(dp, bot, callback_update(ReportCb(id="b-214").pack()))
+    alert = [c for c in s.sent(AnswerCallbackQuery) if c.show_alert][-1]
+    assert "щойно надсилали" in alert.text
+    to_admin = [m for m in s.sent(SendMessage) if m.chat_id == ADMIN]
+    assert len(to_admin) == 1
+    report._last_report.clear()
+
+
+def test_share_button(env):
+    from urllib.parse import parse_qs, urlparse
+    dp, bot, s = env
+    feed(dp, bot, text_update("214"))
+    rows = s.sent(SendPhoto)[-1].reply_markup.inline_keyboard
+    share = rows[0][0]
+    assert share.text == "📤 Поділитися"
+    q = parse_qs(urlparse(share.url).query)
+    assert q["url"] == ["https://t.me/test_nav_bot?start=room_b-214"]
+    assert "Спецлабораторія 214" in q["text"][0]
+    assert rows[1][0].callback_data == ReportCb(id="b-214").pack()
+
+
+def test_long_reply_is_single_photo_message(env):
+    dp, bot, s = env
+    before = len(s.sent(SendMessage))
+    feed(dp, bot, text_update("№5"))  # найдовша відповідь
+    assert len(s.sent(SendMessage)) == before  # без окремого текстового повідомлення
+    assert "Тимчасово" in s.sent(SendPhoto)[-1].caption

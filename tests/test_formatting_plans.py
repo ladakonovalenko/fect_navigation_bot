@@ -138,3 +138,15 @@ def test_lab5_plan_points_to_203(dataset, tmp_path: Path):
 def test_lab5_zone_is_203_zone(dataset, tmp_path: Path):
     plan = PlanService(dataset, tmp_path).plan_for(dataset.rooms["b-lab5"])
     assert plan.floor == 2 and plan.mark == "zone" and plan.zone_name == "нижнє ліве крило"
+
+
+def test_every_reply_fits_photo_caption(dataset):
+    from bot.responses import CAPTION_LIMIT, visible_len
+    note = "🗺 На плані підсвічено зону: праве крило, над правими сходами."
+    worst = max(visible_len(format_room(r, dataset, plan_note=note)) for r in dataset.rooms.values())
+    assert worst <= CAPTION_LIMIT
+
+
+def test_visible_len_ignores_tags():
+    from bot.responses import visible_len
+    assert visible_len('<b>a</b> <a href="https://x.y/very/long">b</a> &amp; 🧭') == len("a b & ") + 2

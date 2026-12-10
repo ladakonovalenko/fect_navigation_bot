@@ -2,11 +2,12 @@
 
 from aiogram import Router
 
-from bot.handlers import commands, inline, report, search
+from bot.handlers import commands, errors, inline, report, search
 
 
 def build_router() -> Router:
     root = Router(name="root")
+    root.include_router(errors.router)
     root.include_router(commands.router)
     root.include_router(report.router)
     root.include_router(inline.router)

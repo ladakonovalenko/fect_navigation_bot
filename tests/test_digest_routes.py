@@ -134,3 +134,46 @@ def test_route_in_reply_with_unverified_note(dataset):
 def test_all_zone_rooms_have_routes(dataset):
     missing = [r.id for r in dataset.rooms.values() if r.zone and dataset.route_for(r) is None]
     assert missing == []
+
+
+# ── «Поруч» і найближчий WC ──
+from bot.formatting import nearby_rooms, nearest_wc  # noqa: E402
+
+
+def test_nearby_same_zone_and_floor(dataset):
+    ids = [r.id for r in nearby_rooms(dataset.rooms["b-302"], dataset)]
+    assert ids == ["b-lab8", "b-303", "b-304"]
+
+
+def test_nearby_excludes_unverified_and_wc(dataset):
+    ids = [r.id for r in nearby_rooms(dataset.rooms["b-203"], dataset)]
+    assert "b-200" not in ids and "b-wc-2" not in ids and "b-201" in ids
+
+
+def test_nearby_text(dataset):
+    text = format_room(dataset.rooms["b-102"], dataset)
+    assert "🧩 Поруч: лаб. №10, 103, З.К. РКС" in text
+
+
+def test_lab5_nearby_starts_with_temp_room(dataset):
+    assert "🧩 Поруч: 203," in format_room(dataset.rooms["b-lab5"], dataset)
+
+
+@pytest.mark.parametrize("rid, wc", [("b-302", "b-wc-3"), ("b-405", "b-wc-4"), ("b-102", "b-wc-2"), ("b-115", "b-wc-2")])
+def test_nearest_wc(dataset, rid, wc):
+    assert nearest_wc(dataset.rooms[rid], dataset).id == wc
+
+
+def test_wc_line_text(dataset):
+    assert "🚻 Найближчий WC: на цьому ж поверсі, ліворуч від центрального коридору, жіночий" in \
+        format_room(dataset.rooms["b-302"], dataset)
+    assert "🚻 Найближчий WC: 2 поверх" in format_room(dataset.rooms["b-102"], dataset)
+
+
+def test_no_nearby_for_tarnavskoho(dataset):
+    text = format_room(dataset.rooms["t-122"], dataset)
+    assert "Поруч" not in text and "WC" not in text
+
+
+def test_wc_has_no_wc_line(dataset):
+    assert "Найближчий WC" not in format_room(dataset.rooms["b-wc-2"], dataset)

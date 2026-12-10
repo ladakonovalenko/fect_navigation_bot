@@ -8,7 +8,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
 from bot.data_loader import Dataset
-from bot.formatting import HELP_TEXT, START_TEXT, format_buildings, format_departments_list
+from bot.formatting import START_TEXT, format_buildings, format_departments_list, help_text
 from bot.plans import PlanService
 from bot.responses import send_department, send_room
 
@@ -30,14 +30,14 @@ async def cmd_start(
         await send_department(bot, message.chat.id, dept, dataset)
         return
     if payload == "help":
-        await message.answer(HELP_TEXT)
+        await message.answer(help_text((await bot.me()).username))
         return
     await message.answer(START_TEXT)
 
 
 @router.message(Command("help"))
-async def cmd_help(message: Message) -> None:
-    await message.answer(HELP_TEXT)
+async def cmd_help(message: Message, bot: Bot) -> None:
+    await message.answer(help_text((await bot.me()).username))
 
 
 @router.message(Command("kafedry"))

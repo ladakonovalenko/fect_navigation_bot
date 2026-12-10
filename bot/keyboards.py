@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
@@ -24,9 +26,22 @@ class ReportCb(CallbackData, prefix="rep"):
     id: str
 
 
-def room_actions(room: Room) -> InlineKeyboardMarkup:
+def room_link(bot_username: str, room: Room) -> str:
+    return f"https://t.me/{bot_username}?start=room_{room.id}"
+
+
+def share_url(bot_username: str, room: Room, title: str) -> str:
+    """Стандартне вікно Telegram «Поділитися» з посиланням, що одразу відкриває приміщення."""
+    return ("https://t.me/share/url?url=" + quote(room_link(bot_username, room), safe="")
+            + "&text=" + quote(f"📍 {title}", safe=""))
+
+
+def room_actions(room: Room, bot_username: str | None = None, title: str | None = None) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
+    if bot_username:
+        kb.button(text="📤 Поділитися", url=share_url(bot_username, room, title or room.id))
     kb.button(text="✏️ Повідомити про помилку", callback_data=ReportCb(id=room.id))
+    kb.adjust(1)
     return kb.as_markup()
 
 

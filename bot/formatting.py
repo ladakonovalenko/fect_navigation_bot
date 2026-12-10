@@ -45,8 +45,12 @@ HELP_TEXT = (
     "<b>Команди</b>\n"
     "/kafedry — кафедри, корпуси й поверхи\n"
     "/korpusy — адреси корпусів\n\n"
-    "<b>В інших чатах</b>: напиши <code>@ім'я_бота 214</code> — і відправ відповідь у будь-яку розмову."
+    "<b>В інших чатах</b>: напиши <code>@{username} 214</code> — і відправ відповідь у будь-яку розмову."
 )
+
+
+def help_text(username: str | None) -> str:
+    return HELP_TEXT.replace("{username}", escape(username or "fekt_nav_bot"))
 
 
 def maps_url(building: Building) -> str:
@@ -92,6 +96,71 @@ def plan_label(room: Room) -> str:
     if room.number:
         return room.number
     return room.name or room.id
+
+
+MAX_NEARBY = 6
+
+
+def _nearby_label(room: Room) -> str:
+    if room.kind == "computer_lab":
+        return f"лаб. №{room.lab_number}"
+    if room.kind == "auditorium" and room.name and room.number:
+        return f"{room.number} АУД"
+    if room.number:
+        return room.number
+    if room.name and len(room.name) > 22 and room.aliases:
+        return room.aliases[0]
+    return room.name or room.id
+
+
+def _sort_key(room: Room) -> tuple[int, int, str]:
+    num = room.number or ""
+    digits = "".join(ch for ch in num if ch.isdigit())
+    return (0 if digits else 1, int(digits) if digits else 0, num or room.name or "")
+
+
+def nearby_rooms(room: Room, ds: Dataset) -> list[Room]:
+    """Інші приміщення тієї ж зони на тому ж поверсі (без WC — вони окремим рядком)."""
+    if room.zone is None or room.floor is None:
+        return []
+    found = [r for r in ds.rooms.values()
+             if r.id != room.id and r.building == room.building and r.floor == room.floor
+             and r.zone == room.zone and not _is_wc(r) and r.temporary_location is None
+             and (r.verified or r.kind != "unknown")]
+    return sorted(found, key=_sort_key)[:MAX_NEARBY]
+
+
+def _is_wc(room: Room) -> bool:
+    return room.kind == "service" and "туалет" in [a.lower() for a in room.aliases]
+
+
+def nearest_wc(room: Room, ds: Dataset) -> Room | None:
+    """WC на тому ж поверсі, інакше — на найближчому (при рівній відстані — нижчий поверх)."""
+    if room.floor is None or _is_wc(room):
+        return None
+    wcs = [r for r in ds.rooms.values() if r.building == room.building and _is_wc(r) and r.floor is not None]
+    if not wcs:
+        return None
+    return min(wcs, key=lambda r: (abs(r.floor - room.floor), r.floor))  # type: ignore[operator]
+
+
+def _nearby_lines(room: Room, ds: Dataset) -> list[str]:
+    target = ds.rooms[room.temporary_location.room] if room.temporary_location else room
+    lines = []
+    near = nearby_rooms(target, ds)
+    if target is not room:
+        near = [r for r in near if r.id != room.id]
+        near.insert(0, target)  # для №5 першим — саме тимчасове місце
+        near = near[:MAX_NEARBY]
+    if near:
+        lines.append("🧩 Поруч: " + ", ".join(escape(_nearby_label(r)) for r in near))
+    wc = nearest_wc(target, ds)
+    if wc is not None:
+        where = "на цьому ж поверсі" if wc.floor == target.floor else f"{wc.floor} поверх"
+        kind = wc.name.split("(", 1)[1].rstrip(")") if wc.name and "(" in wc.name else ""
+        details = ", ".join(x for x in [where, wc.location or "", kind] if x)
+        lines.append(f"🚻 Найближчий WC: {escape(details)}")
+    return lines
 
 
 def _floor_line(room: Room) -> str | None:
@@ -143,6 +212,7 @@ def format_room(room: Room, ds: Dataset, *, plan_note: str | None = None) -> str
         lines.append(f"🚧 Зараз тут тимчасово: {escape(room_title(guest))}.")
     if room.note:
         lines.append(f"ℹ️ {escape(room.note)}")
+    lines.extend(_nearby_lines(room, ds))
     if route := ds.route_for(room):
         text, verified = route
         suffix = "" if verified else " <i>(маршрут складено за планом, ще не перевірений на місці)</i>"
